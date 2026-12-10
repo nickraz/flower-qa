@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цветочный магазин · Панель автотестов</title>
+<style>
+:root{color-scheme:light;--ink:#172e28;--muted:#4e6660;--brand:#15634e;--dark:#102a23;--line:#dce7df;--bg:#f4f7f2;--white:#fff;--mint:#e7f4ec;--r:19px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.63}a{color:inherit}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #bf8d22;outline-offset:3px}
+.wrap{width:min(1100px,calc(100% - 48px));margin-inline:auto}.top{min-height:77px;display:flex;justify-content:space-between;align-items:center;gap:14px}.identity{display:flex;align-items:center;gap:11px;font-weight:780}.mark{width:37px;height:37px;background:var(--brand);color:white;display:grid;place-items:center;border-radius:11px}.mark svg{width:22px;height:22px}.tag{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border:1px solid var(--line);border-radius:100px;padding:5px 11px;background:var(--white);font-size:.77rem;font-weight:740;color:var(--muted)}.tag:before{content:"";width:7px;height:7px;background:#269269;border-radius:50%}
+.hero{background:var(--dark);padding:clamp(24px,5vw,47px);border-radius:26px;color:#fff;position:relative;overflow:hidden;isolation:isolate}.hero:after{content:"";z-index:-1;position:absolute;inset:0 0 0 45%;background:repeating-radial-gradient(circle at 99% 115%,transparent 0 20px,#9dd6aa28 21px 22px,transparent 23px 34px);mask-image:linear-gradient(100deg,transparent 5%,black)}.kicker{color:#a7e6bf;font-size:.75rem;font-weight:760;letter-spacing:.14em;text-transform:uppercase;margin:0 0 9px}.hero h1{font-size:clamp(2rem,4.7vw,3.8rem);letter-spacing:-.06em;line-height:1.04;margin:0 0 13px}.hero .intro{color:#d2e5db;max-width:57ch;margin:0}
+main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacing:-.029em}.section-sub{margin:4px 0 14px;color:var(--muted)}.scenarios{margin:27px 0 20px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;border:0;margin:0;padding:0;min-width:0}.card{cursor:pointer;background:var(--white);border:1px solid var(--line);border-radius:var(--r);position:relative;padding:16px;display:flex;flex-direction:column;min-height:133px;gap:6px;transition:background .16s,border-color .16s}.card:hover{border-color:#6a9c87}.card:has(:checked){background:var(--mint);border-color:#379474;box-shadow:inset 0 0 0 1px #379474}.card:has(:focus-visible){outline:3px solid #bf8d22;outline-offset:2px}.card input{position:absolute;top:15px;right:13px;margin:0;accent-color:var(--brand)}.card .index{font-size:.75rem;font-weight:780;color:var(--brand);letter-spacing:.08em}.card strong{font-size:1.05rem;line-height:1.2}.card .brief{color:var(--muted);font-size:.87rem}
+.controls{display:flex;align-items:end;gap:16px;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;background:var(--white);margin-top:13px}.field{display:grid;gap:3px}.field label{font-size:.79rem;font-weight:750}.field input{width:175px;border:1px solid #adbbb3;border-radius:8px;padding:7px 9px;color:var(--ink);background:white}.option{display:flex;align-items:center;gap:8px;min-height:37px;font-size:.88rem}.option input{accent-color:var(--brand);margin:0}.primary{margin-left:auto;background:var(--brand);color:white;font-weight:740;border:0;border-radius:9px;padding:9px 16px;min-height:41px}.primary:not(:disabled):hover{background:#104f3f}.error{display:none;margin:11px 1px 0;color:#982e24;font-weight:650}.error:not(:empty){display:block}
+.results{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:13px;margin-top:26px}.panel{background:var(--white);border:1px solid var(--line);border-radius:var(--r);min-width:0}.panel-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.panel-head h2{margin:0;font-size:1rem}.panel-head small{color:var(--muted)}.history{padding:7px 10px 11px;max-height:405px;overflow:auto;display:grid;align-content:start;gap:4px}.run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;text-align:left;background:transparent;color:var(--ink);border:1px solid transparent;border-radius:10px;padding:8px;width:100%;align-items:center}.run:hover{background:#f5f8f5}.run[aria-current=true]{border-color:#a9c5b7;background:var(--mint)}.run-title{font-weight:730;font-size:.88rem}.run-date{font-size:.75rem;color:var(--muted)}.state{white-space:nowrap;border-radius:40px;padding:3px 8px;font-size:.72rem;font-weight:750;background:#edf1ef;color:#415951}.state.running{background:#ffefd0;color:#654707}.state.passed{background:#dff3e6;color:#195439}.state.failed{background:#fce8e4;color:#812d23}.empty{color:var(--muted);margin:9px 7px;font-size:.87rem}
+.console{background:var(--dark);color:#e6f4eb;margin:12px;border-radius:12px;min-height:144px;max-height:325px;overflow:auto;padding:11px 12px}.console p{margin:0;color:#bfd6ca}.console ol{list-style:none;padding:0;margin:0;font:13px/1.63 ui-monospace,SFMono-Regular,Consolas,monospace}.console li{display:flex;gap:11px;padding:4px 0;border-bottom:1px solid #ffffff1a;overflow-wrap:anywhere}.console li:last-child{border-bottom:0}.console time{color:#99d9b3;flex:none}.run-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:11px 14px;color:var(--muted);font-size:.81rem}.shot{color:var(--brand);font-weight:740}.foot{margin-top:21px;color:var(--muted);font-size:.79rem}.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+@media(max-width:720px){.wrap{width:calc(100% - 28px)}.top{min-height:64px}.cards{grid-template-columns:1fr;gap:8px}.card{min-height:unset;padding:12px 14px}.results{grid-template-columns:1fr}.history{max-height:205px}.controls{gap:9px 13px}.primary{margin-left:0}}@media(max-width:420px){.controls{align-items:stretch;flex-direction:column}.field input{width:100%}.option{min-height:30px}.tag{padding:4px 8px}.identity{gap:7px;font-size:.9rem}.mark{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 12c-7-2-7-8-3-8 2 0 3 2 3 5 0-3 1-5 3-5 4 0 4 6-3 8Zm0 0c-6-3-10 1-6 4 2 1 4-1 6-4 2 3 4 5 6 4 4-3 0-7-6-4Zm0 0v8"/></svg></span>Цветочный магазин</div>
+  <span class="tag">Локальный стенд</span>
+</header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="title"><p class="kicker">Playwright · Java 17</p><h1 id="title">Панель автотестов</h1><p class="intro">Проверьте путь покупателя от поиска до подтверждения. Тестовые данные остаются на стенде: реальных заказов и обращений к поисковику нет.</p></section>
+  <section class="scenarios" aria-labelledby="scenario-title">
+    <h2 class="section-title" id="scenario-title">Выберите сценарий</h2>
+    <p class="section-sub">Каждый запуск открывает новый сеанс браузера.</p>
+    <form id="launch">
+      <fieldset class="cards">
+        <legend class="sr-only">Сценарии тестирования</legend>
+        <label class="card"><input type="radio" name="scenario" value="checkout" checked><span class="index">01 / E2E</span><strong>Полный заказ</strong><span class="brief">Поиск, каталог, корзина и подтверждение тестового заказа.</span></label>
+        <label class="card"><input type="radio" name="scenario" value="cart"><span class="index">02 / КОРЗИНА</span><strong>Проверка корзины</strong><span class="brief">Добавление товара, изменение корзины и проверка итогов.</span></label>
+        <label class="card"><input type="radio" name="scenario" value="consent"><span class="index">03 / ВАЛИДАЦИЯ</span><strong>Обязательные согласия</strong><span class="brief">Форма не должна принимать заказ без обязательных отметок.</span></label>
+        <label class="card"><input type="radio" name="scenario" value="live-roses"><strong>Заказ роз</strong><span class="brief">Реальный заказ на pervomai-172.ru с test@test.ru</span></label>
+        <label class="card"><input type="radio" name="scenario" value="live-card"><strong>Букет с открыткой</strong><span class="brief">Реальный заказ на pervomai-172.ru с test@test.ru</span></label>
+        <label class="card"><input type="radio" name="scenario" value="live-quantity"><strong>Две единицы с витрины</strong><span class="brief">Реальный заказ на pervomai-172.ru с test@test.ru</span></label>
+      </fieldset>
+      <div class="controls">
+        <div class="field"><label for="seed">Seed для повторного прогона</label><input id="seed" name="seed" type="number" min="0" max="2147483647" step="1" placeholder="Автоматически"></div>
+        <label class="option" title="Паузы применяются только к локальной имитации поиска"><input type="checkbox" name="realisticDelays"> Паузы 10–30 с на страницах поиска</label>
+        <button class="primary" type="submit" id="start" disabled>Запустить сценарий</button>
+      </div>
+      <p class="error" id="error" role="alert"></p>
+    </form>
+  </section>
+  <section class="results" aria-label="Результаты">
+    <div class="panel"><div class="panel-head"><h2>История запусков</h2><small id="count"></small></div><div class="history" id="history"><p class="empty">Загрузка…</p></div></div>
+    <div class="panel"><div class="panel-head"><h2 id="run-title">Журнал шагов</h2><span class="state" id="status" role="status" hidden></span></div>
+      <div class="console" id="console" aria-label="Журнал шагов" tabindex="0"><p>Здесь появятся шаги теста.</p></div>
+      <div class="run-meta"><span id="seed-meta"></span><a class="shot" id="screenshot" target="_blank" rel="noopener" hidden>Открыть скриншот сбоя ↗</a></div>
+    </div>
+  </section>
+  <footer class="foot">Сценарии выполняются по одному. Seed позволяет повторить выбор тестовых данных; дата доставки пересчитывается при каждом запуске.</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const form=$("launch"), start=$("start"), historyBox=$("history"), logBox=$("console");
+const names={"live-roses":"Заказ роз","live-card":"Букет с открыткой","live-quantity":"Две единицы с витрины",checkout:"Полный заказ",cart:"Проверка корзины",consent:"Обязательные согласия"};
+const statuses={QUEUED:["В очереди","running"],RUNNING:["Выполняется","running"],PASSED:["Пройден","passed"],FAILED:["Не пройден","failed"]};
+const timeFormat=new Intl.DateTimeFormat("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const dateFormat=new Intl.DateTimeFormat("ru-RU",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+let runs=[], selected=null, submitting=false, connected=false, actionError="", pollError="", revision=0, requestSerial=0, renderedList="", renderedRun="";
+function fmt(value,formatter){if(!value)return "—";const date=new Date(value);return Number.isNaN(date.valueOf())?String(value):formatter.format(date);}
+function el(tag,css,content){const item=document.createElement(tag);if(css)item.className=css;if(content!==undefined)item.textContent=content;return item;}
+function active(run){return run.status==="RUNNING"||run.status==="QUEUED";}
+function changeSelection(id){selected=id;render();}
+function render(){
+  const busy=runs.some(active);
+  start.disabled=!connected||submitting||busy;
+  start.textContent=submitting?"Запускаю…":busy?"Тест выполняется…":"Запустить сценарий";
+  $("error").textContent=actionError||pollError;
+  $("count").textContent=runs.length?String(runs.length):"";
+  if(!runs.some(run=>run.id===selected))selected=runs[0]?.id??null;
+  const listKey=JSON.stringify([selected,connected,runs.map(run=>[run.id,run.status,run.startedAt,run.scenario])]);
+  if(listKey!==renderedList){
+    renderedList=listKey;
+    const previouslyFocused=document.activeElement?.dataset?.runId, scroll=historyBox.scrollTop;
+    const rows=runs.map(run=>{
+      const button=el("button","run"), [label,state]=statuses[run.status]||[run.status,""];
+      button.type="button";button.dataset.runId=String(run.id);
+      if(run.id===selected)button.setAttribute("aria-current","true");
+      button.append(el("span","run-title",names[run.scenario]||run.scenario),el("span","state "+state,label),el("span","run-date",fmt(run.startedAt,dateFormat)));
+      button.addEventListener("click",()=>changeSelection(run.id));return button;
+    });
+    historyBox.replaceChildren(...(rows.length?rows:[el("p","empty",connected?"Нет запусков. Выберите сценарий выше.":"Ожидание соединения…")]));
+    if(previouslyFocused)rows.find(row=>row.dataset.runId===previouslyFocused)?.focus({preventScroll:true});
+    historyBox.scrollTop=scroll;
+  }
+  const run=runs.find(item=>item.id===selected), key=JSON.stringify(run||null);
+  if(key===renderedRun)return;
+  const changed=logBox.dataset.id!==String(run?.id), [label,state]=statuses[run?.status]||[run?.status??"",""];
+  renderedRun=key;
+  logBox.dataset.id=String(run?.id);
+  const oldScroll=logBox.scrollTop, atBottom=logBox.scrollHeight-oldScroll-logBox.clientHeight<24;
+  $("run-title").textContent=run?names[run.scenario]||run.scenario:"Журнал шагов";
+  const badge=$("status");badge.hidden=!run;badge.textContent=label;badge.className="state "+state;
+  $("seed-meta").textContent=run?"Seed: "+(run.seed??"—")+(run.finishedAt?" · Завершён в "+fmt(run.finishedAt,timeFormat):""):"";
+  const shot=$("screenshot");shot.hidden=!run?.screenshot;
+  if(run?.screenshot)shot.href="/api/runs/"+encodeURIComponent(run.id)+"/screenshot";else shot.removeAttribute("href");
+  if(run?.events?.length){
+    const list=el("ol");
+    for(const entry of run.events){const line=el("li");line.append(el("time","",fmt(entry.time,timeFormat)),el("span","",entry.message));list.append(line);}
+    logBox.replaceChildren(list);
+  }else logBox.replaceChildren(el("p","",run?"Ожидание первого шага…":"Здесь появятся шаги теста."));
+  logBox.scrollTop=changed||atBottom?logBox.scrollHeight:oldScroll;
+}
+async function loadRuns(){
+  const atRequest=revision, serial=++requestSerial;
+  try{
+    const reply=await fetch("/api/runs",{cache:"no-store",signal:AbortSignal.timeout(6000)});
+    if(!reply.ok)throw Error();
+    const list=await reply.json();
+    if(!Array.isArray(list))throw Error();
+    if(atRequest!==revision||serial!==requestSerial)return;
+    runs=list.slice().sort((a,b)=>{if(active(a)!==active(b))return active(a)?-1:1;return String(b.startedAt??"").localeCompare(String(a.startedAt??""));});
+    connected=true;pollError="";
+  }catch{if(atRequest===revision&&serial===requestSerial){connected=false;pollError="Панель не видит сервер. Проверьте запуск приложения; соединение будет проверено снова."}}
+  finally{render();}
+}
+form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(start.disabled)return;
+  submitting=true;actionError="";revision++;render();
+  try{
+    const fields=new FormData(form), payload={scenario:fields.get("scenario"),realisticDelays:fields.has("realisticDelays")};
+    if(fields.get("seed")!=="")payload.seed=Number(fields.get("seed"));
+    const reply=await fetch("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)});
+    if(reply.status===409)throw Error("Уже есть активный запуск. Дождитесь его завершения.");
+    if(!reply.ok)throw Error("Не удалось запустить сценарий. Проверьте параметры и повторите.");
+    const run=await reply.json();revision++;runs=[run,...runs.filter(old=>old.id!==run.id)];selected=run.id;
+  }catch(error){actionError=error.name==="TimeoutError"?"Сервер не подтвердил запуск. Проверьте историю перед повтором.":error.message;}
+  finally{submitting=false;render();await loadRuns();}
+});
+async function poll(){if(!submitting)await loadRuns();setTimeout(poll,runs.some(active)?1000:2400);}
+poll();
+</script>
+</body>
+</html>
