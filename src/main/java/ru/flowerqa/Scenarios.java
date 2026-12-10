@@ -1,19 +1,19 @@
 package ru.flowerqa;
 
-import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
-
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
@@ -57,7 +57,9 @@ public final class Scenarios {
         }
     }
 
-    private Locator field(String id) { return page.getByTestId(id); }
+    private Locator field(String id) {
+        return page.getByTestId(id);
+    }
 
     private void checkout() {
         searchToShop();
@@ -106,7 +108,8 @@ public final class Scenarios {
         fillForm();
         field("privacy").uncheck();
         field("terms").check();
-        assertBlocked("обработку персональных данных", "Без согласия на обработку данных тестовый заказ не оформляется.");
+        assertBlocked("обработку персональных данных",
+                "Без согласия на обработку данных тестовый заказ не оформляется.");
         field("privacy").check();
         field("terms").uncheck();
         assertBlocked("условиями публичной оферты", "Без согласия с публичной офертой тестовый заказ не оформляется.");
@@ -139,7 +142,9 @@ public final class Scenarios {
             assertThat(field("results")).containsText(QUERY);
             int seconds = 10 + random.nextInt(21);
             log.accept("Локальная выдача, страница " + i + (delays ? ": пауза " + seconds + " с." : "."));
-            if (delays) page.waitForTimeout(seconds * 1000.0);
+            if (delays) {
+                page.waitForTimeout(seconds * 1000.0);
+            }
             Locator target = field("result-target").and(page.locator("a[data-domain='" + DOMAIN + "']"));
             if (target.isVisible()) {
                 URI href = URI.create(page.url()).resolve(target.getAttribute("href"));
@@ -154,10 +159,13 @@ public final class Scenarios {
                 return;
             }
             Locator next = field("next");
-            if (i == SEARCH_LIMIT || !next.isVisible() || !next.isEnabled()) break;
+            if (i == SEARCH_LIMIT || !next.isVisible() || !next.isEnabled()) {
+                break;
+            }
             next.click();
         }
-        throw new IllegalStateException("Домен " + DOMAIN + " не найден в локальной выдаче за " + SEARCH_LIMIT + " страниц.");
+        throw new IllegalStateException("Домен " + DOMAIN
+                + " не найден в локальной выдаче за " + SEARCH_LIMIT + " страниц.");
     }
 
     private void visitMenu() {
@@ -168,7 +176,8 @@ public final class Scenarios {
         Locator button = choices.nth(random.nextInt(size));
         String label = button.innerText().strip();
         button.click();
-        assertThat(menu.getByText(label, new Locator.GetByTextOptions().setExact(true))).hasAttribute("aria-current", "page");
+        assertThat(menu.getByText(label, new Locator.GetByTextOptions().setExact(true)))
+                .hasAttribute("aria-current", "page");
         assertThat(field("shop")).isVisible();
         log.accept("Открыт раздел «" + label + "».");
     }
@@ -244,9 +253,13 @@ public final class Scenarios {
         List<String> candidates = new ArrayList<>();
         for (Locator option : select.locator("option").all()) {
             String value = option.getAttribute("value");
-            if (value == null || value.isBlank() || !option.isEnabled()) continue;
+            if (value == null || value.isBlank() || !option.isEnabled()) {
+                continue;
+            }
             if (excludePickup && ("pickup".equalsIgnoreCase(value)
-                    || option.textContent().toLowerCase(Locale.ROOT).contains("самовывоз"))) continue;
+                    || option.textContent().toLowerCase(Locale.ROOT).contains("самовывоз"))) {
+                continue;
+            }
             candidates.add(value);
         }
         require(!candidates.isEmpty(), "Нет подходящих вариантов для поля " + id);
@@ -255,7 +268,9 @@ public final class Scenarios {
         assertThat(select).hasValue(value);
     }
 
-    private <T> T choose(List<T> values) { return values.get(random.nextInt(values.size())); }
+    private <T> T choose(List<T> values) {
+        return values.get(random.nextInt(values.size()));
+    }
 
     private void submitOrder() {
         require(orderPosts.get() == 0, "Обнаружена преждевременная отправка заказа");
@@ -270,9 +285,13 @@ public final class Scenarios {
         log.accept("Локальная витрина подтвердила тестовое оформление; реальный заказ не создан.");
     }
 
-    private int amount(String id) { return Integer.parseInt(field(id).innerText().strip()); }
+    private int amount(String id) {
+        return Integer.parseInt(field(id).innerText().strip());
+    }
 
     private static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
+        if (!condition) {
+            throw new IllegalStateException(message);
+        }
     }
 }
