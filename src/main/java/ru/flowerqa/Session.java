@@ -15,13 +15,14 @@ final class Session {
     private final Supplier<Shopping> shop;
     private final Supplier<LiveOrders> orders;
 
-    Session(String id, Page page, String base, Random random, boolean delays, Consumer<String> log) {
+    Session(String id, Page page, String base, Random random, boolean delays, Consumer<String> log,
+                 CheckoutConfirmation confirmation) {
         this.page = page;
         this.random = random;
         var pause = new PagePause(delays, random, log, ms -> page.waitForTimeout(ms));
         fixture = SingletonSupplier.of(() -> new Fixture(page, base, random, pause, log));
         shop = SingletonSupplier.of(() -> new Shopping(page, log, pause));
-        orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop(), pause));
+        orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop(), pause, confirmation));
     }
 
     String address(String city) {
