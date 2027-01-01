@@ -1,0 +1,18 @@
+id: live-hatbox
+title: Шляпная коробка
+description: Сравнение коробки высотой 35 см и разноцветной композиции № 07.
+order: 130
+target: LIVE
+steps:
+  - {action: navigate, path: /cvety-v-shljapnoj-korobke}
+  - {action: filterBy, field: Цвет, value: Разноцветный}
+  - {action: filterBy, field: Высота, value: 35 см.}
+  - {action: selectNamed, name: Шляпная коробка 14, buy: false}
+  - {action: navigate, path: /cvety-v-shljapnoj-korobke}
+  - {action: filterBy, field: Цвет, value: Разноцветный}
+  - {action: selectNamed, name: Шляпная коробка 07, buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

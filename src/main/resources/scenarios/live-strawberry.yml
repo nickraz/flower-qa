@@ -1,0 +1,16 @@
+id: live-strawberry
+title: Клубника в шоколаде
+description: Набор из 16 ягод с доставкой завтра с 16 до 19 часов.
+order: 100
+target: LIVE
+steps:
+  - {action: navigate, path: /}
+  - {action: visit, section: Клубника}
+  - {action: scrollTo, text: На изготовление клубники в шоколаде требуется 3-4 часа}
+  - {action: filterBy, field: Количество, value: 16 шт.}
+  - {action: selectNamed, name: Ягодное искушение, buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск, time: "16:00 - 19:00"}
+  - consent
+  - submitOrder

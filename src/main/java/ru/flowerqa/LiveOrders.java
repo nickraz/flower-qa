@@ -41,6 +41,7 @@ final class LiveOrders {
             page.waitForFunction("n => [...document.querySelectorAll('.t706__product-quantity')]"
                     + ".some(e => e.offsetWidth && e.textContent.trim() === String(n))", i + 1);
         }
+        shopping.checkQuantity(count);
     }
 
     void readTariff(String city) {
@@ -57,14 +58,16 @@ final class LiveOrders {
         pause.after("Оформление");
     }
 
-    void fillForm(String city, String address, OrderContacts contacts) {
+    void fillForm(String city, String address, OrderContacts contacts, String time) {
         email = contacts.email();
         KeyboardInput.type(form.locator("[name=Name]"), contacts.customer());
         KeyboardInput.type(form.locator("[name=Email]"), email);
         contacts.phones().customer().type(form.locator("[name=Phone]"));
         radio = form.locator("input[name=Доставка][value^='" + city + "']");
         radio.locator("xpath=ancestor::label[1]").click();
-        if (tariffCity != null) {
+        if ("Самовывоз".equals(city)) {
+            shopping.checkDelivery(radio, 0);
+        } else if (tariffCity != null) {
             if (!tariffCity.equals(city)) {
                 throw new IllegalStateException("Город доставки не совпадает с тарифом");
             }
@@ -75,6 +78,9 @@ final class LiveOrders {
         var date = form.locator("[name=Дата]");
         String keys = date.getAttribute("data-tilda-mask") == null ? tomorrow : tomorrow.replace("-", "");
         KeyboardInput.masked(date, keys, tomorrow);
+        if (time != null) {
+            form.locator("select[name=Время]").selectOption(time);
+        }
         KeyboardInput.type(form.locator("[name=Name_2]"), contacts.recipient());
         contacts.phones().recipient().type(form.locator("[name=Phone_2]"));
         expectedAddress = address;

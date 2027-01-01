@@ -1,0 +1,15 @@
+id: live-sweets
+title: Цветы со сладостями
+description: Сравнение наборов с макаронс и конфетами.
+order: 150
+target: LIVE
+steps:
+  - {action: navigate, path: /cvety-i-sladosti}
+  - {action: selectNamed, name: Подарочный набор 05, buy: false}
+  - back
+  - {action: selectNamed, name: Подарочный набор 03, buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

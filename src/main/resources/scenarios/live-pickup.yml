@@ -1,0 +1,15 @@
+id: live-pickup
+title: Самовывоз
+description: Проверка итоговой суммы без платы за доставку.
+order: 190
+target: LIVE
+steps:
+  - {action: navigate, path: /dostavka-i-oplata}
+  - {action: scrollTo, text: Стоимость доставки зависит от города}
+  - {action: visit, section: Букеты}
+  - {action: selectProduct, position: 1, buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Самовывоз, address: Самовывоз}
+  - consent
+  - submitOrder

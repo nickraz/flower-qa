@@ -1,0 +1,20 @@
+id: live-premium
+title: Сравнение премиум-букетов
+description: Просмотр трёх самых дорогих предложений и заказ третьего.
+order: 110
+target: LIVE
+steps:
+  - {action: navigate, path: /premium}
+  - sortExpensiveFirst
+  - {action: selectProduct, position: 1, buy: false}
+  - back
+  - sortExpensiveFirst
+  - {action: selectProduct, position: 2, buy: false}
+  - back
+  - sortExpensiveFirst
+  - {action: selectProduct, position: 3, buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

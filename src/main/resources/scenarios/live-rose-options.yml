@@ -1,0 +1,16 @@
+id: live-rose-options
+title: Количество роз в букете
+description: Проверка цены при смене варианта с 7 на 9 и 11 роз.
+order: 120
+target: LIVE
+steps:
+  - {action: navigate, path: /vitrina}
+  - {action: selectNamed, name: 7 роз с эвкалиптом, buy: false}
+  - {action: changeVariant, from: 7 роз, to: 9 роз}
+  - {action: changeVariant, from: 9 роз, to: 11 роз}
+  - addVariant
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder
