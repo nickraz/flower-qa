@@ -13,7 +13,6 @@ steps:
   - openForm
   - action: fillForm
     city: Пятигорск
-    address: Пятигорск, Первомайская 172
   - {action: card, text: Проверка открытки}
   - consent
   - submitOrder

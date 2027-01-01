@@ -1,7 +1,5 @@
 package ru.flowerqa;
 
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.WaitUntilState;
 import org.springframework.stereotype.Component;
 
 import static ru.flowerqa.Scenario.Target.LIVE;
@@ -26,8 +24,7 @@ final class LiveSteps implements StepModule {
             String menu = a.optional("menu", "");
             return s -> s.shop().visit(section, menu);
         });
-        registry.add(LIVE, "back", a -> s -> s.page().goBack(
-                new Page.GoBackOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED)));
+        registry.add(LIVE, "back", a -> s -> s.shop().back());
         registerProducts(registry);
         registerCheckout(registry);
     }
@@ -82,8 +79,12 @@ final class LiveSteps implements StepModule {
         registry.add(LIVE, "openForm", a -> s -> s.orders().openForm());
         registry.add(LIVE, "fillForm", a -> {
             String city = a.text("city");
-            String address = a.text("address");
-            return s -> s.orders().fillForm(city, address);
+            String address = a.optional("address", null);
+            if (address == null) {
+                DeliveryAddress.streets(city);
+            }
+            var configured = OrderPhones.from(a);
+            return s -> s.orders().fillForm(city, address == null ? s.address(city) : address, s.contacts(configured));
         });
         registry.add(LIVE, "card", a -> {
             String text = a.text("text");

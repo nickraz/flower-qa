@@ -16,11 +16,13 @@ final class Shopping {
     private static final String SITE = "https://pervomai-172.ru";
     private static final String CARDS = ".t-store__card:visible";
     private final Page page;
+    private final PagePause pause;
     private final Consumer<String> log;
     private final List<String> names = new ArrayList<>();
     private int subtotal;
 
-    Shopping(Page page, Consumer<String> log) {
+    Shopping(Page page, Consumer<String> log, PagePause pause) {
+        this.pause = pause;
         this.page = page;
         this.log = log;
     }
@@ -43,10 +45,18 @@ final class Shopping {
 
     void navigate(String path) {
         page.navigate(SITE + path, new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        pause.after("Страница " + path);
+    }
+
+    void back() {
+        page.goBack(new Page.GoBackOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        pause.after("Возврат в каталог");
     }
 
     void selectFirst() {
         text("Заказать").click();
+        page.locator("a[href='#order']:visible").first().waitFor();
+        pause.after("Карточка товара");
         add();
     }
 
@@ -55,6 +65,7 @@ final class Shopping {
             text(menu).hover();
         }
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(section).setExact(true)).first().click();
+        pause.after(section);
     }
 
     void select(int position, boolean buy) {
@@ -83,6 +94,7 @@ final class Shopping {
         Locator action = page.locator("a[href='#order']:visible").first();
         page.locator("a[href='#order']:visible:not(.t-store__prod-popup__btn_disabled), "
                 + "a[href='#order']:visible:has-text('Нет в наличии')").first().waitFor();
+        pause.after("Карточка товара");
         if (action.innerText().contains("Нет в наличии")) {
             log.accept(name + " — нет в наличии.");
             return false;
@@ -152,6 +164,8 @@ final class Shopping {
 
     void openCart() {
         page.locator(".t706__carticon-wrapper:visible").click();
+        page.locator(".t706__sidebar:visible").waitFor();
+        pause.after("Корзина");
         if (names.isEmpty()) {
             return;
         }

@@ -14,15 +14,18 @@ import com.microsoft.playwright.options.AriaRole;
 final class LiveOrders {
     private final String scenario;
     private final Page page;
+    private final PagePause pause;
     private final Consumer<String> log;
     private final Shopping shopping;
     private final Locator form;
     private String tariffCity;
     private int delivery;
-    private String markedAddress;
+    private String expectedAddress;
+    private String email;
     private Locator radio;
 
-    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping) {
+    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping, PagePause pause) {
+        this.pause = pause;
         this.scenario = scenario;
         this.page = page;
         this.log = log;
@@ -48,14 +51,15 @@ final class LiveOrders {
                 new Locator.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
                 .first()
                 .click();
+        form.waitFor();
+        pause.after("Оформление");
     }
 
-    void fillForm(String city, String address) {
-        form.locator("[name=Name]").fill("Тест " + scenario);
-        form.locator("[name=Email]").fill("test@test.ru");
-        for (String field : new String[]{"Phone", "Phone_2"}) {
-            form.locator("[name=" + field + "]").pressSequentially("0000000000");
-        }
+    void fillForm(String city, String address, OrderContacts contacts) {
+        email = contacts.email();
+        KeyboardInput.type(form.locator("[name=Name]"), contacts.customer());
+        KeyboardInput.type(form.locator("[name=Email]"), email);
+        contacts.phones().customer().type(form.locator("[name=Phone]"));
         radio = form.locator("input[name=Доставка][value^='" + city + "']");
         radio.locator("xpath=ancestor::label[1]").click();
         if (tariffCity != null) {
@@ -66,15 +70,17 @@ final class LiveOrders {
         }
         String tomorrow = LocalDate.now(ZoneId.of("Europe/Moscow")).plusDays(1)
                 .format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-        form.locator("[name=Дата]").fill(tomorrow);
-        form.locator("[name=Дата]").press("Tab");
-        form.locator("[name=Name_2]").fill("Тест магазина");
-        markedAddress = address + ". Тест, не доставлять.";
-        form.locator("textarea").fill(markedAddress);
+        var date = form.locator("[name=Дата]");
+        String keys = date.getAttribute("data-tilda-mask") == null ? tomorrow : tomorrow.replace("-", "");
+        KeyboardInput.masked(date, keys, tomorrow);
+        KeyboardInput.type(form.locator("[name=Name_2]"), contacts.recipient());
+        contacts.phones().recipient().type(form.locator("[name=Phone_2]"));
+        expectedAddress = address;
+        KeyboardInput.type(form.locator("textarea"), expectedAddress);
     }
 
     void card(String text) {
-        form.locator("input[name^='Текст к бесплатной открытке']").fill(text);
+        KeyboardInput.type(form.locator("input[name^='Текст к бесплатной открытке']"), text);
     }
 
     void consent() {
@@ -89,11 +95,14 @@ final class LiveOrders {
     }
 
     void submit() {
-        if (markedAddress == null || !markedAddress.equals(form.locator("textarea").inputValue())
+        if (expectedAddress == null || !expectedAddress.equals(form.locator("textarea").inputValue())
                 || !radio.isChecked()) {
-            throw new IllegalStateException("Проверьте город и пометку «Тест, не доставлять.»");
+            throw new IllegalStateException("Проверьте город и адрес получателя");
         }
-        log.accept("Отправляем один заказ " + scenario + " с test@test.ru");
+        if (email == null || !email.equals(form.locator("[name=Email]").inputValue())) {
+            throw new IllegalStateException("Изменился email тестового заказа");
+        }
+        log.accept("Отправляем один заказ " + scenario + " с " + email);
         form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
                 .click();
         Locator success = page.locator(".js-successbox:visible, .t-form-success-popup:visible").first();
@@ -102,7 +111,7 @@ final class LiveOrders {
             log.accept(success.innerText());
         } catch (PlaywrightException e) {
             throw new IllegalStateException("Заказ отправлен на проверку. Подтверждение не получено. "
-                    + "Проверьте test@test.ru в панели магазина перед повтором.", e);
+                    + "Проверьте " + email + " в панели магазина перед повтором.", e);
         }
     }
 }

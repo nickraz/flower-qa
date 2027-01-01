@@ -5,7 +5,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -18,18 +17,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class FixtureOrders {
-    private static final Set<String> NAMES = Set.of("Анна", "Николай", "Валерий");
 
     @PostMapping(path = "/fixture-api/orders", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Map<String, String>> create(@RequestBody Map<String, String> form) {
         String date = LocalDate.now(ZoneId.of("Europe/Moscow")).plusDays(1)
                 .format(DateTimeFormatter.ofPattern("dd-MM-uuuu"));
-        if (!NAMES.contains(Objects.toString(form.get("name"), ""))
-                || !NAMES.contains(Objects.toString(form.get("recipient"), ""))
+        if (!OrderNames.MALE.contains(Objects.toString(form.get("name"), ""))
+                || !OrderNames.FEMALE.contains(Objects.toString(form.get("recipient"), ""))
                 || !matches(form, "email", "[a-z0-9._%+-]+@example\\.invalid")
-                || !matches(form, "phone", "\\+7-000-[0-9]{3}-[0-9]{2}-[0-9]{2}")
-                || !matches(form, "recipient-phone", "\\+7-000-[0-9]{3}-[0-9]{2}-[0-9]{2}")
-                || !matches(form, "address", "(Нежнова|Пестова|Козлова)(,)? (100|[1-9][0-9]?)")
+                || !matches(form, "phone", RussianPhone.FORMAT)
+                || !matches(form, "recipient-phone", RussianPhone.FORMAT)
+                || !DeliveryAddress.validFor("Пятигорск", form.get("address"))
                 || !date.equals(form.get("date"))
                 || !matches(form, "delivery", "city|region")
                 || !matches(form, "time", "morning|day|evening")
