@@ -1,0 +1,16 @@
+id: live-quantity
+title: Две единицы с витрины
+description: Две единицы одного товара.
+order: 60
+target: LIVE
+steps:
+  - {action: navigate, path: /vitrina}
+  - selectFirst
+  - openCart
+  - {action: quantity, count: 2}
+  - openForm
+  - action: fillForm
+    city: Пятигорск
+    address: Пятигорск, Первомайская 172
+  - consent
+  - submitOrder

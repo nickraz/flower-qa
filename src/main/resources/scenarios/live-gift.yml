@@ -1,0 +1,19 @@
+id: live-gift
+title: Букет с подарком
+description: Букет, Raffaello или игрушка и открытка.
+order: 80
+target: LIVE
+steps:
+  - {action: navigate, path: /}
+  - {action: visit, section: Букеты}
+  - {action: selectProduct, position: 1, buy: true}
+  - {action: visit, menu: Подарки, section: Конфеты}
+  - {action: selectGift, name: Raffaello, menu: Подарки, fallback: Игрушки}
+  - openCart
+  - openForm
+  - action: fillForm
+    city: Пятигорск
+    address: Пятигорск, Первомайская 172
+  - {action: card, text: Проверка открытки}
+  - consent
+  - submitOrder

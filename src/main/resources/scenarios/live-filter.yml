@@ -1,0 +1,25 @@
+id: live-filter
+title: Подбор роз
+description: Фильтр по количеству и сравнение цен.
+order: 70
+target: LIVE
+steps:
+  - {action: navigate, path: /}
+  - {action: scrollTo, text: Популярные товары}
+  - {action: visit, section: Розы}
+  - {action: filterFlowers, count: 15}
+  - sortByPrice
+  - {action: expectSortedFlowers, count: 15}
+  - {action: selectProduct, position: 2, buy: false}
+  - {action: expectFlowerCount, count: 15}
+  - back
+  - {action: expectSortedFlowers, count: 15}
+  - {action: selectProduct, position: 1, buy: true}
+  - {action: expectFlowerCount, count: 15}
+  - openCart
+  - openForm
+  - action: fillForm
+    city: Пятигорск
+    address: Пятигорск, Первомайская 172
+  - consent
+  - submitOrder

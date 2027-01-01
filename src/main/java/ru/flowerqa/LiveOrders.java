@@ -12,39 +12,56 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.AriaRole;
 
 final class LiveOrders {
-    static void execute(String scenario, Page page, Consumer<String> log) {
-        page.setDefaultTimeout(30000);
-        page.setDefaultNavigationTimeout(45000);
-        var shopping = new Shopping(page, log);
-        int delivery = 0;
-        switch (scenario) {
-            case "live-filter" -> shopping.filter();
-            case "live-gift" -> shopping.gift();
-            case "live-region" -> delivery = shopping.region();
-            case "live-roses" -> shopping.direct("/roses");
-            case "live-card" -> shopping.direct("/bukety");
-            case "live-quantity" -> shopping.direct("/vitrina");
-            default -> throw new IllegalArgumentException(scenario);
-        }
-        shopping.openCart();
-        if (scenario.equals("live-quantity")) {
+    private final String scenario;
+    private final Page page;
+    private final Consumer<String> log;
+    private final Shopping shopping;
+    private final Locator form;
+    private String tariffCity;
+    private int delivery;
+    private String markedAddress;
+    private Locator radio;
+
+    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping) {
+        this.scenario = scenario;
+        this.page = page;
+        this.log = log;
+        this.shopping = shopping;
+        this.form = page.locator("form:has(input[name=Email]:visible)");
+    }
+
+    void quantity(int count) {
+        for (int i = 1; i < count; i++) {
             page.locator(".t706__product-plus:visible").first().click();
-            page.waitForFunction("() => [...document.querySelectorAll('.t706__product-quantity')]"
-                    + ".some(e => e.offsetWidth && e.textContent.trim() === '2')");
+            page.waitForFunction("n => [...document.querySelectorAll('.t706__product-quantity')]"
+                    + ".some(e => e.offsetWidth && e.textContent.trim() === String(n))", i + 1);
         }
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
+    }
+
+    void readTariff(String city) {
+        tariffCity = city;
+        delivery = shopping.tariff(city);
+    }
+
+    void openForm() {
+        page.locator(".t706__sidebar:visible").getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
                 .first()
                 .click();
-        Locator form = page.locator("form:has(input[name=Email]:visible)");
+    }
+
+    void fillForm(String city, String address) {
         form.locator("[name=Name]").fill("Тест " + scenario);
         form.locator("[name=Email]").fill("test@test.ru");
         for (String field : new String[]{"Phone", "Phone_2"}) {
             form.locator("[name=" + field + "]").pressSequentially("0000000000");
         }
-        String city = scenario.equals("live-region") ? "Ессентуки" : "Пятигорск";
-        var radio = form.locator("input[name=Доставка][value^=" + city + "]");
+        radio = form.locator("input[name=Доставка][value^='" + city + "']");
         radio.locator("xpath=ancestor::label[1]").click();
-        if (scenario.equals("live-region")) {
+        if (tariffCity != null) {
+            if (!tariffCity.equals(city)) {
+                throw new IllegalStateException("Город доставки не совпадает с тарифом");
+            }
             shopping.checkDelivery(radio, delivery);
         }
         String tomorrow = LocalDate.now(ZoneId.of("Europe/Moscow")).plusDays(1)
@@ -52,12 +69,15 @@ final class LiveOrders {
         form.locator("[name=Дата]").fill(tomorrow);
         form.locator("[name=Дата]").press("Tab");
         form.locator("[name=Name_2]").fill("Тест магазина");
-        String address = city.equals("Ессентуки") ? city : "Пятигорск, Первомайская 172";
-        String markedAddress = address + ". Тест, не доставлять.";
+        markedAddress = address + ". Тест, не доставлять.";
         form.locator("textarea").fill(markedAddress);
-        if (scenario.equals("live-card") || scenario.equals("live-gift")) {
-            form.locator("input[name^='Текст к бесплатной открытке']").fill("Проверка открытки");
-        }
+    }
+
+    void card(String text) {
+        form.locator("input[name^='Текст к бесплатной открытке']").fill(text);
+    }
+
+    void consent() {
         for (Locator checkbox : form.getByRole(AriaRole.CHECKBOX).all()) {
             if (!checkbox.isChecked()) {
                 checkbox.locator("xpath=ancestor::label[1]").locator(".t-checkbox__indicator").click();
@@ -66,7 +86,11 @@ final class LiveOrders {
                 }
             }
         }
-        if (!markedAddress.equals(form.locator("textarea").inputValue()) || !radio.isChecked()) {
+    }
+
+    void submit() {
+        if (markedAddress == null || !markedAddress.equals(form.locator("textarea").inputValue())
+                || !radio.isChecked()) {
             throw new IllegalStateException("Проверьте город и пометку «Тест, не доставлять.»");
         }
         log.accept("Отправляем один заказ " + scenario + " с test@test.ru");

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the three scenarios through the same HTTP API as the dashboard."""
+"""Run all local scenarios through the same HTTP API as the dashboard."""
 import argparse
 import json
 import time
@@ -26,7 +26,11 @@ with urlopen(base + "/", timeout=5) as response:
     if response.status != 200 or b"/api/runs" not in response.read():
         raise SystemExit("Панель не открылась")
 
-for scenario in ("checkout", "cart", "consent"):
+_, catalog = call("/api/scenarios")
+local = [item["id"] for item in catalog if item["target"] == "LOCAL" and not item["sendsOrder"]]
+if not local:
+    raise SystemExit("Нет локальных сценариев")
+for scenario in local:
     status, cfg = call("/api/runs", dict(scenario=scenario, seed=args.seed, realisticDelays=False))
     if status != 202:
         raise SystemExit(f"Ожидался HTTP 202, получен {status}")
@@ -46,7 +50,7 @@ for scenario in ("checkout", "cart", "consent"):
     time.sleep(0.25)
 
 try:
-    call("/api/runs", dict(scenario="unknown", seed=args.seed))
+    call("/api/runs", dict(scenario="!invalid!", seed=args.seed))
 except HTTPError as exc:
     if exc.code != 400:
         raise
