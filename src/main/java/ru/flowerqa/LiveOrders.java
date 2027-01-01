@@ -14,6 +14,7 @@ import com.microsoft.playwright.options.AriaRole;
 final class LiveOrders {
     private final String scenario;
     private final Page page;
+    private final PagePause pause;
     private final Consumer<String> log;
     private final Shopping shopping;
     private final Locator form;
@@ -22,7 +23,8 @@ final class LiveOrders {
     private String markedAddress;
     private Locator radio;
 
-    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping) {
+    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping, PagePause pause) {
+        this.pause = pause;
         this.scenario = scenario;
         this.page = page;
         this.log = log;
@@ -48,14 +50,14 @@ final class LiveOrders {
                 new Locator.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
                 .first()
                 .click();
+        form.waitFor();
+        pause.after("Оформление");
     }
 
-    void fillForm(String city, String address) {
-        form.locator("[name=Name]").fill("Тест " + scenario);
-        form.locator("[name=Email]").fill("test@test.ru");
-        for (String field : new String[]{"Phone", "Phone_2"}) {
-            form.locator("[name=" + field + "]").pressSequentially("0000000000");
-        }
+    void fillForm(String city, String address, RussianPhone phone, RussianPhone recipient) {
+        KeyboardInput.type(form.locator("[name=Name]"), "Тест " + scenario);
+        KeyboardInput.type(form.locator("[name=Email]"), "test@test.ru");
+        phone.type(form.locator("[name=Phone]"));
         radio = form.locator("input[name=Доставка][value^='" + city + "']");
         radio.locator("xpath=ancestor::label[1]").click();
         if (tariffCity != null) {
@@ -66,15 +68,17 @@ final class LiveOrders {
         }
         String tomorrow = LocalDate.now(ZoneId.of("Europe/Moscow")).plusDays(1)
                 .format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-        form.locator("[name=Дата]").fill(tomorrow);
-        form.locator("[name=Дата]").press("Tab");
-        form.locator("[name=Name_2]").fill("Тест магазина");
+        var date = form.locator("[name=Дата]");
+        String keys = date.getAttribute("data-tilda-mask") == null ? tomorrow : tomorrow.replace("-", "");
+        KeyboardInput.masked(date, keys, tomorrow);
+        KeyboardInput.type(form.locator("[name=Name_2]"), "Тест магазина");
+        recipient.type(form.locator("[name=Phone_2]"));
         markedAddress = address + ". Тест, не доставлять.";
-        form.locator("textarea").fill(markedAddress);
+        KeyboardInput.type(form.locator("textarea"), markedAddress);
     }
 
     void card(String text) {
-        form.locator("input[name^='Текст к бесплатной открытке']").fill(text);
+        KeyboardInput.type(form.locator("input[name^='Текст к бесплатной открытке']"), text);
     }
 
     void consent() {

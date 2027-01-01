@@ -27,15 +27,15 @@ final class Fixture {
     private final Page page;
     private final String base;
     private final Random random;
-    private final boolean delays;
+    private final PagePause pause;
     private final Consumer<String> log;
     private final AtomicInteger orderPosts = new AtomicInteger();
 
-    Fixture(Page page, String base, Random random, boolean delays, Consumer<String> log) {
+    Fixture(Page page, String base, Random random, PagePause pause, Consumer<String> log) {
         this.page = page;
         this.base = base;
         this.random = random;
-        this.delays = delays;
+        this.pause = pause;
         this.log = log;
         page.onRequest(request -> {
             if (request.url().equals(base + "/fixture-api/orders") && "POST".equals(request.method())) {
@@ -62,8 +62,7 @@ final class Fixture {
         assertThat(field("quantity")).hasValue("1");
         assertThat(field("total")).hasText(Integer.toString(unit));
         String value = Integer.toString(count);
-        field("quantity").fill(value);
-        field("quantity").press("Tab");
+        KeyboardInput.type(field("quantity"), value);
         assertThat(field("quantity")).hasValue(value);
         assertThat(field("total")).hasText(Integer.toString(Math.multiplyExact(unit, count)));
         log.accept("Корзина пересчитала сумму для количества " + count);
@@ -96,20 +95,20 @@ final class Fixture {
         page.navigate(base + "/fixture.html?view=shop");
         assertThat(field("shop")).isVisible();
         log.accept("Открыта локальная витрина.");
+        pause.after("Витрина");
     }
 
     void searchToShop(String query, int limit) {
         page.navigate(base + "/fixture.html");
-        field("query").fill(query);
+        field("query").waitFor();
+        pause.after("Поиск");
+        KeyboardInput.type(field("query"), query);
         field("search-submit").click();
         assertThat(field("results")).isVisible();
         for (int i = 1; i <= limit; i++) {
             assertThat(field("results")).containsText(query);
-            int seconds = 10 + random.nextInt(21);
-            log.accept("Локальная выдача, страница " + i + (delays ? ": пауза " + seconds + " с." : "."));
-            if (delays) {
-                page.waitForTimeout(seconds * 1000.0);
-            }
+            log.accept("Локальная выдача, страница " + i);
+            pause.after("Результаты поиска");
             Locator target = field("result-target").and(page.locator("a[data-domain='" + DOMAIN + "']"));
             if (target.isVisible()) {
                 URI href = URI.create(page.url()).resolve(target.getAttribute("href"));
@@ -121,6 +120,7 @@ final class Fixture {
                 target.click();
                 assertThat(field("shop")).isVisible();
                 log.accept("Найден результат " + DOMAIN + "; открыта тестовая витрина.");
+                pause.after("Витрина");
                 return;
             }
             Locator next = field("next");
@@ -145,6 +145,7 @@ final class Fixture {
                 .hasAttribute("aria-current", "page");
         assertThat(field("shop")).isVisible();
         log.accept("Открыт раздел «" + label + "».");
+        pause.after("Раздел каталога");
     }
 
     void scroll(double fraction) {
@@ -175,6 +176,7 @@ final class Fixture {
         products.nth(random.nextInt(products.count())).click();
         assertThat(field("product-detail")).isVisible();
         log.accept("Открыта карточка тестового товара.");
+        pause.after("Карточка товара");
     }
 
     void addAndOpenCart() {
@@ -182,31 +184,32 @@ final class Fixture {
         field("cart-icon").click();
         assertThat(field("cart")).isVisible();
         log.accept("Товар добавлен; открыта корзина.");
+        pause.after("Корзина");
     }
 
     void openForm() {
         field("checkout").click();
         assertThat(field("form")).isVisible();
+        pause.after("Оформление");
     }
 
     void fillForm() {
-        field("name").fill(choose(NAMES));
-        field("email").fill("qa-" + Integer.toUnsignedString(random.nextInt(), 36) + "@example.invalid");
-        field("phone").fill(phone());
+        KeyboardInput.type(field("name"), choose(NAMES));
+        KeyboardInput.type(field("email"), "qa-" + Integer.toUnsignedString(random.nextInt(), 36) + "@example.invalid");
+        KeyboardInput.type(field("phone"), phone());
         chooseOption("delivery", true);
         String tomorrow = LocalDate.now(SHOP_ZONE).plusDays(1).format(DATE);
-        field("date").fill(tomorrow);
+        KeyboardInput.type(field("date"), tomorrow);
         chooseOption("time", false);
-        field("recipient").fill(choose(NAMES));
-        field("recipient-phone").fill(phone());
-        field("address").fill(choose(STREETS) + " " + (1 + random.nextInt(100)));
+        KeyboardInput.type(field("recipient"), choose(NAMES));
+        KeyboardInput.type(field("recipient-phone"), phone());
+        KeyboardInput.type(field("address"), choose(STREETS) + " " + (1 + random.nextInt(100)));
         assertThat(field("card")).hasValue("");
         log.accept("Форма заполнена локальными тестовыми данными. Дата доставки: " + tomorrow + ".");
     }
 
     private String phone() {
-        return String.format(Locale.ROOT, "+7-000-%03d-%02d-%02d",
-                random.nextInt(1000), random.nextInt(100), random.nextInt(100));
+        return String.format(Locale.ROOT, "+7 9%02d %07d", random.nextInt(100), random.nextInt(10000000));
     }
 
     private void chooseOption(String id, boolean excludePickup) {

@@ -16,9 +16,10 @@ final class Session {
 
     Session(String id, Page page, String base, Random random, boolean delays, Consumer<String> log) {
         this.page = page;
-        fixture = SingletonSupplier.of(() -> new Fixture(page, base, random, delays, log));
-        shop = SingletonSupplier.of(() -> new Shopping(page, log));
-        orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop()));
+        var pause = new PagePause(delays, random, log, ms -> page.waitForTimeout(ms));
+        fixture = SingletonSupplier.of(() -> new Fixture(page, base, random, pause, log));
+        shop = SingletonSupplier.of(() -> new Shopping(page, log, pause));
+        orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop(), pause));
     }
 
     Page page() {
