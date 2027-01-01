@@ -21,7 +21,6 @@ final class Fixture {
     private static final String DOMAIN = "pervomai-172.ru";
     private static final ZoneId SHOP_ZONE = ZoneId.of("Europe/Moscow");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-uuuu");
-    private static final List<String> NAMES = List.of("Анна", "Николай", "Валерий");
 
     private final Page page;
     private final String base;
@@ -193,7 +192,7 @@ final class Fixture {
     }
 
     void fillForm() {
-        KeyboardInput.type(field("name"), choose(NAMES));
+        KeyboardInput.type(field("name"), choose(OrderNames.MALE));
         KeyboardInput.type(field("email"), "qa-" + Integer.toUnsignedString(random.nextInt(), 36) + "@example.invalid");
         var phones = new OrderPhones(null, null).resolve(random);
         KeyboardInput.type(field("phone"), phones.customer().formatted());
@@ -201,7 +200,7 @@ final class Fixture {
         String tomorrow = LocalDate.now(SHOP_ZONE).plusDays(1).format(DATE);
         KeyboardInput.type(field("date"), tomorrow);
         chooseOption("time", false);
-        KeyboardInput.type(field("recipient"), choose(NAMES));
+        KeyboardInput.type(field("recipient"), choose(OrderNames.FEMALE));
         KeyboardInput.type(field("recipient-phone"), phones.recipient().formatted());
         KeyboardInput.type(field("address"), DeliveryAddress.generate("Пятигорск", random));
         assertThat(field("card")).hasValue("");
