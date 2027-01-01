@@ -1,0 +1,19 @@
+id: checkout
+title: Полный заказ
+description: Поиск, каталог, корзина и подтверждение тестового заказа.
+order: 10
+target: LOCAL
+steps:
+  - action: search
+    query: Доставка цветов Пятигорск
+    limit: 10
+  - {action: scroll, percent: 100}
+  - {action: browse, min: 2, max: 4}
+  - openProduct
+  - {action: scroll, percent: 50}
+  - {action: scroll, percent: 0}
+  - addAndOpenCart
+  - openForm
+  - fillForm
+  - {action: consent, privacy: true, terms: true}
+  - submitOrder

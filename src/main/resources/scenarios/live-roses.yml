@@ -1,0 +1,15 @@
+id: live-roses
+title: Заказ роз
+description: Розы с доставкой в Пятигорск.
+order: 40
+target: LIVE
+steps:
+  - {action: navigate, path: /roses}
+  - selectFirst
+  - openCart
+  - openForm
+  - action: fillForm
+    city: Пятигорск
+    address: Пятигорск, Первомайская 172
+  - consent
+  - submitOrder

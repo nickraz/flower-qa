@@ -1,0 +1,22 @@
+id: live-region
+title: Доставка в Ессентуки
+description: Отзывы, вопросы и сверка тарифа.
+order: 90
+target: LIVE
+steps:
+  - {action: navigate, path: /}
+  - {action: reviews, count: 2}
+  - action: faq
+    question: Возможно ли заказать цветы с доставкой в другие города?
+    answer: Ессентукам
+  - {action: visit, section: Доставка и оплата}
+  - {action: readTariff, city: Ессентуки}
+  - {action: visit, section: Витрина}
+  - {action: selectProduct, position: 1, buy: true}
+  - openCart
+  - openForm
+  - action: fillForm
+    city: Ессентуки
+    address: Ессентуки
+  - consent
+  - submitOrder

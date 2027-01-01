@@ -1,0 +1,16 @@
+id: live-card
+title: Букет с открыткой
+description: Заказ букета с текстом открытки.
+order: 50
+target: LIVE
+steps:
+  - {action: navigate, path: /bukety}
+  - selectFirst
+  - openCart
+  - openForm
+  - action: fillForm
+    city: Пятигорск
+    address: Пятигорск, Первомайская 172
+  - {action: card, text: Проверка открытки}
+  - consent
+  - submitOrder

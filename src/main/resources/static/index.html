@@ -20,25 +20,16 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
 <body>
 <header class="wrap top">
   <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 12c-7-2-7-8-3-8 2 0 3 2 3 5 0-3 1-5 3-5 4 0 4 6-3 8Zm0 0c-6-3-10 1-6 4 2 1 4-1 6-4 2 3 4 5 6 4 4-3 0-7-6-4Zm0 0v8"/></svg></span>Цветочный магазин</div>
-  <span class="tag">Локальные и реальные заказы</span>
+  <span class="tag">Playwright</span>
 </header>
 <main class="wrap">
-  <section class="hero" aria-labelledby="title"><p class="kicker">Playwright · Java 17</p><h1 id="title">Панель автотестов</h1><p class="intro">Первые три сценария работают локально. Остальные отправляют реальный заказ на pervomai-172.ru с почтой test@test.ru и пометкой «Тест, не доставлять.»</p></section>
+  <section class="hero" aria-labelledby="title"><p class="kicker">Playwright · Java 17</p><h1 id="title">Панель автотестов</h1><p class="intro">Сценарии с отметкой «Реальный заказ» отправляют заказ на pervomai-172.ru с почтой test@test.ru и пометкой «Тест, не доставлять.»</p></section>
   <section class="scenarios" aria-labelledby="scenario-title">
     <h2 class="section-title" id="scenario-title">Выберите сценарий</h2>
     <p class="section-sub">Каждый запуск открывает новый сеанс браузера.</p>
     <form id="launch">
-      <fieldset class="cards">
+      <fieldset class="cards" id="cards">
         <legend class="sr-only">Сценарии тестирования</legend>
-        <label class="card"><input type="radio" name="scenario" value="checkout" checked><span class="index">01 / E2E</span><strong>Полный заказ</strong><span class="brief">Поиск, каталог, корзина и подтверждение тестового заказа.</span></label>
-        <label class="card"><input type="radio" name="scenario" value="cart"><span class="index">02 / КОРЗИНА</span><strong>Проверка корзины</strong><span class="brief">Добавление товара, изменение корзины и проверка итогов.</span></label>
-        <label class="card"><input type="radio" name="scenario" value="consent"><span class="index">03 / ВАЛИДАЦИЯ</span><strong>Обязательные согласия</strong><span class="brief">Форма не должна принимать заказ без обязательных отметок.</span></label>
-        <label class="card"><input type="radio" name="scenario" value="live-roses"><strong>Заказ роз</strong><span class="brief">Реальный заказ на pervomai-172.ru с test@test.ru</span></label>
-        <label class="card"><input type="radio" name="scenario" value="live-card"><strong>Букет с открыткой</strong><span class="brief">Реальный заказ на pervomai-172.ru с test@test.ru</span></label>
-        <label class="card"><input type="radio" name="scenario" value="live-quantity"><strong>Две единицы с витрины</strong><span class="brief">Реальный заказ на pervomai-172.ru с test@test.ru</span></label>
-        <label class="card"><input type="radio" name="scenario" value="live-filter"><strong>Подбор роз</strong><span class="brief">Фильтр по количеству и сравнение цен. Реальный заказ.</span></label>
-        <label class="card"><input type="radio" name="scenario" value="live-gift"><strong>Букет с подарком</strong><span class="brief">Букет, Raffaello или игрушка и открытка. Реальный заказ.</span></label>
-        <label class="card"><input type="radio" name="scenario" value="live-region"><strong>Доставка в Ессентуки</strong><span class="brief">Отзывы, вопросы и сверка тарифа. Реальный заказ.</span></label>
       </fieldset>
       <div class="controls">
         <div class="field"><label for="seed">Seed для повторного прогона</label><input id="seed" name="seed" type="number" min="0" max="2147483647" step="1" placeholder="Автоматически"></div>
@@ -61,7 +52,27 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
 "use strict";
 const $=id=>document.getElementById(id);
 const form=$("launch"), start=$("start"), historyBox=$("history"), logBox=$("console");
-const names={"live-region":"Доставка в Ессентуки","live-gift":"Букет с подарком","live-filter":"Подбор роз","live-roses":"Заказ роз","live-card":"Букет с открыткой","live-quantity":"Две единицы с витрины",checkout:"Полный заказ",cart:"Проверка корзины",consent:"Обязательные согласия"};
+const scenarios = new Map();
+async function loadScenarios(){
+  const reply=await fetch("/api/scenarios",{cache:"no-store",signal:AbortSignal.timeout(6000)});
+  if(!reply.ok)throw Error();
+  const items=await reply.json();
+  if(!items.length)throw Error();
+  const cards=document.createDocumentFragment();
+  const preferred=items.find(item=>item.target==="LOCAL");
+  for(const item of items){
+    const label=el("label","card"), input=document.createElement("input");
+    input.type="radio";
+    input.name="scenario";
+    input.value=item.id;
+    input.checked=item===preferred;
+    const mode=item.sendsOrder?"Реальный заказ":item.target==="LOCAL"?"Локально":"Сайт без отправки";
+    label.append(input,el("span","index",mode),el("strong","",item.title),el("span","brief",item.description));
+    cards.append(label);
+  }
+  $("cards").append(cards);
+  for(const item of items)scenarios.set(item.id,item);
+}
 const statuses={QUEUED:["В очереди","running"],RUNNING:["Выполняется","running"],PASSED:["Пройден","passed"],FAILED:["Не пройден","failed"]};
 const timeFormat=new Intl.DateTimeFormat("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 const dateFormat=new Intl.DateTimeFormat("ru-RU",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -72,8 +83,9 @@ function active(run){return run.status==="RUNNING"||run.status==="QUEUED";}
 function changeSelection(id){selected=id;render();}
 function render(){
   const busy=runs.some(active);
-  start.disabled=!connected||submitting||busy;
-  start.textContent=submitting?"Запускаю…":busy?"Тест выполняется…":form.elements.scenario.value.startsWith("live-")?"Отправить реальный заказ":"Запустить сценарий";
+  const chosen=scenarios.get(form.querySelector("input[name=scenario]:checked")?.value);
+  start.disabled=!chosen||!connected||submitting||busy;
+  start.textContent=submitting?"Запускаю…":busy?"Тест выполняется…":chosen?.sendsOrder?"Отправить реальный заказ":"Запустить сценарий";
   $("error").textContent=actionError||pollError;
   $("count").textContent=runs.length?String(runs.length):"";
   if(!runs.some(run=>run.id===selected))selected=runs[0]?.id??null;
@@ -85,7 +97,7 @@ function render(){
       const button=el("button","run"), [label,state]=statuses[run.status]||[run.status,""];
       button.type="button";button.dataset.runId=String(run.id);
       if(run.id===selected)button.setAttribute("aria-current","true");
-      button.append(el("span","run-title",names[run.scenario]||run.scenario),el("span","state "+state,label),el("span","run-date",fmt(run.startedAt,dateFormat)));
+      button.append(el("span","run-title",scenarios.get(run.scenario)?.title||run.scenario),el("span","state "+state,label),el("span","run-date",fmt(run.startedAt,dateFormat)));
       button.addEventListener("click",()=>changeSelection(run.id));return button;
     });
     historyBox.replaceChildren(...(rows.length?rows:[el("p","empty",connected?"Нет запусков. Выберите сценарий выше.":"Ожидание соединения…")]));
@@ -98,7 +110,7 @@ function render(){
   renderedRun=key;
   logBox.dataset.id=String(run?.id);
   const oldScroll=logBox.scrollTop, atBottom=logBox.scrollHeight-oldScroll-logBox.clientHeight<24;
-  $("run-title").textContent=run?names[run.scenario]||run.scenario:"Журнал шагов";
+  $("run-title").textContent=run?scenarios.get(run.scenario)?.title||run.scenario:"Журнал шагов";
   const badge=$("status");badge.hidden=!run;badge.textContent=label;badge.className="state "+state;
   $("seed-meta").textContent=run?"Seed: "+(run.seed??"—")+(run.finishedAt?" · Завершён в "+fmt(run.finishedAt,timeFormat):""):"";
   const shot=$("screenshot");shot.hidden=!run?.screenshot;
@@ -138,7 +150,17 @@ form.addEventListener("submit",async event=>{
   }catch(error){actionError=error.name==="TimeoutError"?"Сервер не подтвердил запуск. Проверьте историю перед повтором.":error.message;}
   finally{submitting=false;render();await loadRuns();}
 });
-async function poll(){if(!submitting)await loadRuns();setTimeout(poll,runs.some(active)?1000:2400);}
+async function poll(){
+  try{
+    if(!scenarios.size)await loadScenarios();
+    if(!submitting)await loadRuns();
+  }catch{
+    connected=false;
+    pollError="Не удалось загрузить сценарии. Повторяем запрос.";
+    render();
+  }
+  setTimeout(poll,runs.some(active)?1000:2400);
+}
 poll();
 </script>
 </body>

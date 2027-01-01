@@ -1,0 +1,11 @@
+id: cart
+title: Проверка корзины
+description: Добавление товара, изменение корзины и проверка итогов.
+order: 20
+target: LOCAL
+steps:
+  - openShop
+  - openProduct
+  - addAndOpenCart
+  - {action: quantity, count: 3}
+  - remove

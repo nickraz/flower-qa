@@ -17,10 +17,8 @@ import com.microsoft.playwright.Page;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-public final class Scenarios {
-    private static final String QUERY = "Доставка цветов Пятигорск";
+final class Fixture {
     private static final String DOMAIN = "pervomai-172.ru";
-    private static final int SEARCH_LIMIT = 10;
     private static final ZoneId SHOP_ZONE = ZoneId.of("Europe/Moscow");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-uuuu");
     private static final List<String> NAMES = List.of("Анна", "Николай", "Валерий");
@@ -33,7 +31,7 @@ public final class Scenarios {
     private final Consumer<String> log;
     private final AtomicInteger orderPosts = new AtomicInteger();
 
-    private Scenarios(Page page, String base, Random random, boolean delays, Consumer<String> log) {
+    Fixture(Page page, String base, Random random, boolean delays, Consumer<String> log) {
         this.page = page;
         this.base = base;
         this.random = random;
@@ -46,53 +44,32 @@ public final class Scenarios {
         });
     }
 
-    public static void execute(String scenario, Page page, String base, Random random,
-                               boolean realisticDelays, Consumer<String> log) {
-        var test = new Scenarios(page, base, random, realisticDelays, log);
-        switch (scenario) {
-            case "checkout" -> test.checkout();
-            case "cart" -> test.cart();
-            case "consent" -> test.consent();
-            default -> throw new IllegalArgumentException("Неизвестный сценарий: " + scenario);
-        }
-    }
-
     private Locator field(String id) {
         return page.getByTestId(id);
     }
 
-    private void checkout() {
-        searchToShop();
-        scroll(1);
-        int count = 2 + random.nextInt(3);
+    void browse(int min, int max) {
+        int count = min + random.nextInt(max - min + 1);
         for (int i = 0; i < count; i++) {
             visitMenu();
             scroll(1);
         }
-        openProduct();
-        scroll(0.5);
-        scroll(0);
-        addAndOpenCart();
-        openForm();
-        fillForm();
-        field("privacy").check();
-        field("terms").check();
-        submitOrder();
     }
 
-    private void cart() {
-        openShop();
-        openProduct();
-        addAndOpenCart();
+    void quantity(int count) {
         int unit = amount("unit-price");
         require(unit > 0, "Цена товара должна быть положительной");
         assertThat(field("quantity")).hasValue("1");
         assertThat(field("total")).hasText(Integer.toString(unit));
-        field("quantity").fill("3");
+        String value = Integer.toString(count);
+        field("quantity").fill(value);
         field("quantity").press("Tab");
-        assertThat(field("quantity")).hasValue("3");
-        assertThat(field("total")).hasText(Integer.toString(Math.multiplyExact(unit, 3)));
-        log.accept("Корзина пересчитала сумму для трёх единиц товара.");
+        assertThat(field("quantity")).hasValue(value);
+        assertThat(field("total")).hasText(Integer.toString(Math.multiplyExact(unit, count)));
+        log.accept("Корзина пересчитала сумму для количества " + count);
+    }
+
+    void remove() {
         field("remove").click();
         assertThat(field("cart-empty")).isVisible();
         require(!field("checkout").isVisible() || !field("checkout").isEnabled(),
@@ -100,46 +77,34 @@ public final class Scenarios {
         log.accept("Товар удалён; оформление пустой корзины недоступно.");
     }
 
-    private void consent() {
-        openShop();
-        openProduct();
-        addAndOpenCart();
-        openForm();
-        fillForm();
-        field("privacy").uncheck();
-        field("terms").check();
-        assertBlocked("обработку персональных данных",
-                "Без согласия на обработку данных тестовый заказ не оформляется.");
-        field("privacy").check();
-        field("terms").uncheck();
-        assertBlocked("условиями публичной оферты", "Без согласия с публичной офертой тестовый заказ не оформляется.");
-        field("terms").check();
-        submitOrder();
+    void consent(boolean privacy, boolean terms) {
+        field("privacy").setChecked(privacy);
+        field("terms").setChecked(terms);
     }
 
-    private void assertBlocked(String expected, String message) {
+    void assertBlocked(String expected) {
         field("place-order").click();
         assertThat(field("order-error")).isVisible();
         assertThat(field("order-error")).containsText(expected);
         assertThat(field("form")).isVisible();
         assertThat(field("order-success")).isHidden();
         require(orderPosts.get() == 0, "Запрос оформления отправлен без обязательного согласия");
-        log.accept(message);
+        log.accept("Форма отклонена. Проверено сообщение про " + expected);
     }
 
-    private void openShop() {
+    void openShop() {
         page.navigate(base + "/fixture.html?view=shop");
         assertThat(field("shop")).isVisible();
         log.accept("Открыта локальная витрина.");
     }
 
-    private void searchToShop() {
+    void searchToShop(String query, int limit) {
         page.navigate(base + "/fixture.html");
-        field("query").fill(QUERY);
+        field("query").fill(query);
         field("search-submit").click();
         assertThat(field("results")).isVisible();
-        for (int i = 1; i <= SEARCH_LIMIT; i++) {
-            assertThat(field("results")).containsText(QUERY);
+        for (int i = 1; i <= limit; i++) {
+            assertThat(field("results")).containsText(query);
             int seconds = 10 + random.nextInt(21);
             log.accept("Локальная выдача, страница " + i + (delays ? ": пауза " + seconds + " с." : "."));
             if (delays) {
@@ -159,13 +124,13 @@ public final class Scenarios {
                 return;
             }
             Locator next = field("next");
-            if (i == SEARCH_LIMIT || !next.isVisible() || !next.isEnabled()) {
+            if (i == limit || !next.isVisible() || !next.isEnabled()) {
                 break;
             }
             next.click();
         }
         throw new IllegalStateException("Домен " + DOMAIN
-                + " не найден в локальной выдаче за " + SEARCH_LIMIT + " страниц.");
+                + " не найден в локальной выдаче за " + limit + " страниц.");
     }
 
     private void visitMenu() {
@@ -182,7 +147,7 @@ public final class Scenarios {
         log.accept("Открыт раздел «" + label + "».");
     }
 
-    private void scroll(double fraction) {
+    void scroll(double fraction) {
         Number delta = (Number) page.evaluate("""
                 fraction => new Promise(resolve => {
                     const scroll = document.scrollingElement;
@@ -201,14 +166,10 @@ public final class Scenarios {
                 })
                 """, fraction);
         require(delta.doubleValue() <= 3, "Прокрутка не достигла нужной позиции: " + delta + " px");
-        log.accept(switch ((int) (fraction * 2)) {
-            case 0 -> "Плавная прокрутка к началу страницы.";
-            case 1 -> "Плавная прокрутка до середины страницы.";
-            default -> "Плавная прокрутка до конца страницы.";
-        });
+        log.accept("Плавная прокрутка до " + Math.round(fraction * 100) + "% страницы.");
     }
 
-    private void openProduct() {
+    void openProduct() {
         Locator products = field("product");
         assertThat(products.first()).isVisible();
         products.nth(random.nextInt(products.count())).click();
@@ -216,19 +177,19 @@ public final class Scenarios {
         log.accept("Открыта карточка тестового товара.");
     }
 
-    private void addAndOpenCart() {
+    void addAndOpenCart() {
         field("add").click();
         field("cart-icon").click();
         assertThat(field("cart")).isVisible();
         log.accept("Товар добавлен; открыта корзина.");
     }
 
-    private void openForm() {
+    void openForm() {
         field("checkout").click();
         assertThat(field("form")).isVisible();
     }
 
-    private void fillForm() {
+    void fillForm() {
         field("name").fill(choose(NAMES));
         field("email").fill("qa-" + Integer.toUnsignedString(random.nextInt(), 36) + "@example.invalid");
         field("phone").fill(phone());
@@ -272,7 +233,7 @@ public final class Scenarios {
         return values.get(random.nextInt(values.size()));
     }
 
-    private void submitOrder() {
+    void submitOrder() {
         require(orderPosts.get() == 0, "Обнаружена преждевременная отправка заказа");
         var response = page.waitForResponse(
                 r -> r.url().equals(base + "/fixture-api/orders") && "POST".equals(r.request().method()),

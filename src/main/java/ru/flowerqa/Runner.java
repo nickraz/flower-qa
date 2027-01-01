@@ -40,16 +40,16 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/runs")
 public class Runner {
-    private static final Set<String> SCENARIOS =
-            Set.of("checkout", "cart", "consent", "live-roses", "live-card", "live-quantity",
-                    "live-filter", "live-gift", "live-region");
+    private final ScenarioCatalog catalog;
+
     private static final Pattern ALL_REQUESTS = Pattern.compile(".*");
     private final Map<UUID, Run> runs = new LinkedHashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ServletWebServerApplicationContext server;
 
-    public Runner(ServletWebServerApplicationContext server) {
+    public Runner(ServletWebServerApplicationContext server, ScenarioCatalog catalog) {
+        this.catalog = catalog;
         this.server = server;
     }
 
@@ -63,7 +63,7 @@ public class Runner {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public synchronized ResponseEntity<Result> start(@RequestBody Start input) {
         if (input.scenario() == null
-                || !SCENARIOS.contains(input.scenario())
+                || catalog.find(input.scenario()) == null
                 || (input.seed() != null && input.seed() < 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Неверный сценарий или seed");
         }
@@ -100,7 +100,8 @@ public class Runner {
              BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK).setLocale("ru-RU").setTimezoneId("Europe/Moscow")
                      .setViewportSize(1280, 900))) {
-            boolean live = run.scenario.startsWith("live-");
+            var scenario = catalog.find(run.scenario);
+            boolean live = scenario.info().target() == Scenario.Target.LIVE;
             if (!live) {
                 context.route(ALL_REQUESTS, route -> {
                     if (allowed(route.request().url(), route.request().method(), base)) {
@@ -111,14 +112,10 @@ public class Runner {
                 });
             }
             Page page = context.newPage();
-            page.setDefaultTimeout(7000);
-            page.setDefaultNavigationTimeout(12000);
+            page.setDefaultTimeout(live ? 30000 : 7000);
+            page.setDefaultNavigationTimeout(live ? 45000 : 12000);
             try {
-                if (live) {
-                    LiveOrders.execute(run.scenario, page, run::log);
-                } else {
-                    Scenarios.execute(run.scenario, page, base, new Random(run.seed), realisticDelays, run::log);
-                }
+                scenario.execute(page, base, new Random(run.seed), realisticDelays, run::log);
             } catch (RuntimeException | AssertionError problem) {
                 try {
                     run.png = page.screenshot(new Page.ScreenshotOptions().setTimeout(3000));
