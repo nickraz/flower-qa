@@ -11,6 +11,5 @@ steps:
   - openForm
   - action: fillForm
     city: Пятигорск
-    address: Пятигорск, Первомайская 172
   - consent
   - submitOrder

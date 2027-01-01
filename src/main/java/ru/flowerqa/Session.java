@@ -24,6 +24,10 @@ final class Session {
         orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop(), pause));
     }
 
+    String address(String city) {
+        return DeliveryAddress.generate(city, random);
+    }
+
     OrderContacts contacts(OrderPhones configured) {
         return OrderContacts.generate(configured, random);
     }

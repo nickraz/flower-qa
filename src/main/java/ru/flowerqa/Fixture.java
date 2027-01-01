@@ -22,7 +22,6 @@ final class Fixture {
     private static final ZoneId SHOP_ZONE = ZoneId.of("Europe/Moscow");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-uuuu");
     private static final List<String> NAMES = List.of("Анна", "Николай", "Валерий");
-    private static final List<String> STREETS = List.of("Нежнова", "Пестова", "Козлова");
 
     private final Page page;
     private final String base;
@@ -204,7 +203,7 @@ final class Fixture {
         chooseOption("time", false);
         KeyboardInput.type(field("recipient"), choose(NAMES));
         KeyboardInput.type(field("recipient-phone"), phones.recipient().formatted());
-        KeyboardInput.type(field("address"), choose(STREETS) + " " + (1 + random.nextInt(100)));
+        KeyboardInput.type(field("address"), DeliveryAddress.generate("Пятигорск", random));
         assertThat(field("card")).hasValue("");
         log.accept("Форма заполнена локальными тестовыми данными. Дата доставки: " + tomorrow + ".");
     }

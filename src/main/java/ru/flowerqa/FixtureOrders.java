@@ -29,7 +29,7 @@ class FixtureOrders {
                 || !matches(form, "email", "[a-z0-9._%+-]+@example\\.invalid")
                 || !matches(form, "phone", RussianPhone.FORMAT)
                 || !matches(form, "recipient-phone", RussianPhone.FORMAT)
-                || !matches(form, "address", "(Нежнова|Пестова|Козлова)(,)? (100|[1-9][0-9]?)")
+                || !DeliveryAddress.validFor("Пятигорск", form.get("address"))
                 || !date.equals(form.get("date"))
                 || !matches(form, "delivery", "city|region")
                 || !matches(form, "time", "morning|day|evening")

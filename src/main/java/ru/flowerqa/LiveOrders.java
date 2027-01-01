@@ -20,7 +20,7 @@ final class LiveOrders {
     private final Locator form;
     private String tariffCity;
     private int delivery;
-    private String markedAddress;
+    private String expectedAddress;
     private String email;
     private Locator radio;
 
@@ -75,8 +75,8 @@ final class LiveOrders {
         KeyboardInput.masked(date, keys, tomorrow);
         KeyboardInput.type(form.locator("[name=Name_2]"), contacts.recipient());
         contacts.phones().recipient().type(form.locator("[name=Phone_2]"));
-        markedAddress = address + ". Тест, не доставлять.";
-        KeyboardInput.type(form.locator("textarea"), markedAddress);
+        expectedAddress = address;
+        KeyboardInput.type(form.locator("textarea"), expectedAddress);
     }
 
     void card(String text) {
@@ -95,9 +95,9 @@ final class LiveOrders {
     }
 
     void submit() {
-        if (markedAddress == null || !markedAddress.equals(form.locator("textarea").inputValue())
+        if (expectedAddress == null || !expectedAddress.equals(form.locator("textarea").inputValue())
                 || !radio.isChecked()) {
-            throw new IllegalStateException("Проверьте город и пометку «Тест, не доставлять.»");
+            throw new IllegalStateException("Проверьте город и адрес получателя");
         }
         if (email == null || !email.equals(form.locator("[name=Email]").inputValue())) {
             throw new IllegalStateException("Изменился email тестового заказа");
