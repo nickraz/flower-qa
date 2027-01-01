@@ -15,6 +15,7 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
 .console{background:var(--dark);color:#e6f4eb;margin:12px;border-radius:12px;min-height:144px;max-height:325px;overflow:auto;padding:11px 12px}.console p{margin:0;color:#bfd6ca}.console ol{list-style:none;padding:0;margin:0;font:13px/1.63 ui-monospace,SFMono-Regular,Consolas,monospace}.console li{display:flex;gap:11px;padding:4px 0;border-bottom:1px solid #ffffff1a;overflow-wrap:anywhere}.console li:last-child{border-bottom:0}.console time{color:#99d9b3;flex:none}.run-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:11px 14px;color:var(--muted);font-size:.81rem}.shot{color:var(--brand);font-weight:740}.foot{margin-top:21px;color:var(--muted);font-size:.79rem}.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 @media(max-width:720px){.wrap{width:calc(100% - 28px)}.top{min-height:64px}.cards{grid-template-columns:1fr;gap:8px}.card{min-height:unset;padding:12px 14px}.results{grid-template-columns:1fr}.history{max-height:205px}.controls{gap:9px 13px}.primary{margin-left:0}}@media(max-width:420px){.controls{align-items:stretch;flex-direction:column}.field input{width:100%}.option{min-height:30px}.tag{padding:4px 8px}.identity{gap:7px;font-size:.9rem}.mark{width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#captcha{position:sticky;top:8px;z-index:5;padding:16px;border:1px solid #d39224;border-radius:12px;background:#fff3cd;color:#653d00}
 </style>
 </head>
 <body>
@@ -23,6 +24,7 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
   <span class="tag">Playwright</span>
 </header>
 <main class="wrap">
+  <p id="captcha" role="alert" hidden><strong>Пройдите капчу в браузере Playwright.</strong> На это есть 5 минут. После проверки сценарий продолжится автоматически. Повторно отправлять заказ не нужно.</p>
   <section class="hero" aria-labelledby="title"><p class="kicker">Playwright · Java 17</p><h1 id="title">Панель сценариев</h1><p class="intro">Сценарии с отметкой «Реальный заказ» отправляют заказ на pervomai-172.ru. Почта для таких заказов — yulka-shpulkaXXX@yandex.ru, где XXX — три случайные цифры.</p></section>
   <section class="scenarios" aria-labelledby="scenario-title">
     <h2 class="section-title" id="scenario-title">Выберите сценарий</h2>
@@ -74,16 +76,17 @@ async function loadScenarios(){
   $("cards").append(cards);
   for(const item of items)scenarios.set(item.id,item);
 }
-const statuses={QUEUED:["В очереди","running"],RUNNING:["Выполняется","running"],PASSED:["Пройден","passed"],FAILED:["Не пройден","failed"]};
+const statuses={WAITING_CAPTCHA:["Нужна капча","running"],QUEUED:["В очереди","running"],RUNNING:["Выполняется","running"],PASSED:["Пройден","passed"],FAILED:["Не пройден","failed"]};
 const timeFormat=new Intl.DateTimeFormat("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
 const dateFormat=new Intl.DateTimeFormat("ru-RU",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 let runs=[], selected=null, submitting=false, connected=false, actionError="", pollError="", revision=0, requestSerial=0, renderedList="", renderedRun="";
 function fmt(value,formatter){if(!value)return "—";const date=new Date(value);return Number.isNaN(date.valueOf())?String(value):formatter.format(date);}
 function el(tag,css,content){const item=document.createElement(tag);if(css)item.className=css;if(content!==undefined)item.textContent=content;return item;}
-function active(run){return run.status==="RUNNING"||run.status==="QUEUED";}
+function active(run){return run.status==="WAITING_CAPTCHA"||run.status==="RUNNING"||run.status==="QUEUED";}
 function changeSelection(id){selected=id;render();}
 function render(){
   const busy=runs.some(active);
+  $("captcha").hidden=!runs.some(run=>run.status==="WAITING_CAPTCHA");
   const chosen=scenarios.get(form.querySelector("input[name=scenario]:checked")?.value);
   start.disabled=!chosen||!connected||submitting||busy;
   start.textContent=submitting?"Запускаю…":busy?"Тест выполняется…":chosen?.sendsOrder?"Отправить реальный заказ":"Запустить сценарий";

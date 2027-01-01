@@ -116,7 +116,8 @@ public class Runner {
             page.setDefaultTimeout(live ? 30000 : 7000);
             page.setDefaultNavigationTimeout(live ? 45000 : 12000);
             try {
-                scenario.execute(page, base, new Random(run.seed), input.realisticDelays(), run::log);
+                scenario.execute(page, base, new Random(run.seed), input.realisticDelays(), run::log,
+                        new CheckoutConfirmation(input.showBrowser(), run::captcha));
             } catch (RuntimeException | AssertionError problem) {
                 try {
                     run.png = page.screenshot(new Page.ScreenshotOptions().setTimeout(3000));
@@ -196,6 +197,12 @@ public class Runner {
             status = "RUNNING";
             startedAt = Instant.now();
             log(showBrowser ? "Запускаем Chromium с окном" : "Запускаем Chromium без окна");
+        }
+
+        synchronized void captcha(boolean waiting) {
+            status = waiting ? "WAITING_CAPTCHA" : "RUNNING";
+            log(waiting ? "Пройдите капчу в браузере Playwright в течение 5 минут."
+                    : "Капча закрылась. Ждём подтверждения заказа.");
         }
 
         synchronized void finish(String state, String message) {

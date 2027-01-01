@@ -8,10 +8,10 @@ import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.AriaRole;
 
 final class LiveOrders {
+    private final CheckoutConfirmation confirmation;
     private final String scenario;
     private final Page page;
     private final PagePause pause;
@@ -24,7 +24,9 @@ final class LiveOrders {
     private String email;
     private Locator radio;
 
-    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping, PagePause pause) {
+    LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping, PagePause pause,
+               CheckoutConfirmation confirmation) {
+        this.confirmation = confirmation;
         this.pause = pause;
         this.scenario = scenario;
         this.page = page;
@@ -105,13 +107,6 @@ final class LiveOrders {
         log.accept("Отправляем один заказ " + scenario + " с " + email);
         form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
                 .click();
-        Locator success = page.locator(".js-successbox:visible, .t-form-success-popup:visible").first();
-        try {
-            success.waitFor();
-            log.accept(success.innerText());
-        } catch (PlaywrightException e) {
-            throw new IllegalStateException("Заказ отправлен на проверку. Подтверждение не получено. "
-                    + "Проверьте " + email + " в панели магазина перед повтором.", e);
-        }
+        log.accept(confirmation.await(page, email));
     }
 }
