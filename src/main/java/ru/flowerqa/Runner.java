@@ -77,7 +77,7 @@ public class Runner {
         }
         runs.put(run.id, run);
         var initial = run.snapshot();
-        worker.submit(() -> execute(run, input.realisticDelays()));
+        worker.submit(() -> execute(run, input));
         return ResponseEntity.accepted().body(initial);
     }
 
@@ -90,13 +90,14 @@ public class Runner {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(run.png);
     }
 
-    private void execute(Run run, boolean realisticDelays) {
+    private void execute(Run run, Start input) {
         String base = "http://127.0.0.1:" + server.getWebServer().getPort();
-        run.start();
+        run.start(input.showBrowser());
         String status = "PASSED";
         String outcome = "Все проверки пройдены.";
         try (Playwright playwright = Playwright.create();
-             Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
+             Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
+                     .setChannel("chromium").setHeadless(!input.showBrowser()));
              BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK).setLocale("ru-RU").setTimezoneId("Europe/Moscow")
                      .setViewportSize(1280, 900))) {
@@ -115,7 +116,7 @@ public class Runner {
             page.setDefaultTimeout(live ? 30000 : 7000);
             page.setDefaultNavigationTimeout(live ? 45000 : 12000);
             try {
-                scenario.execute(page, base, new Random(run.seed), realisticDelays, run::log);
+                scenario.execute(page, base, new Random(run.seed), input.realisticDelays(), run::log);
             } catch (RuntimeException | AssertionError problem) {
                 try {
                     run.png = page.screenshot(new Page.ScreenshotOptions().setTimeout(3000));
@@ -160,7 +161,7 @@ public class Runner {
         worker.shutdownNow();
     }
 
-    public record Start(String scenario, Integer seed, boolean realisticDelays) {
+    public record Start(String scenario, Integer seed, boolean realisticDelays, boolean showBrowser) {
     }
 
     public record Event(Instant time, String message) {
@@ -191,10 +192,10 @@ public class Runner {
             events.add(new Event(Instant.now(), message));
         }
 
-        synchronized void start() {
+        synchronized void start(boolean showBrowser) {
             status = "RUNNING";
             startedAt = Instant.now();
-            log("Запускаем Chromium");
+            log(showBrowser ? "Запускаем Chromium с окном" : "Запускаем Chromium без окна");
         }
 
         synchronized void finish(String state, String message) {

@@ -14,7 +14,7 @@ CACHE = ROOT / "target" / "downloads"
 JRE = ("https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/"
        "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip")
 JRE_SHA = "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1"
-SHELL_SHA = {"1200": "3b08b20d099466704d036d27d0d86507fa5a9a616ecafbc704632f5bb3898379"}
+CHROMIUM_SHA = {"1200": "4b4d412c65ffa6486eebdeb7ca05186c9598f90a60fb67e201fb8afa27776ab6"}
 
 
 def download(url, digest):
@@ -43,7 +43,7 @@ def windows_driver(data):
         for path in source.namelist():
             if not path.startswith("driver/") or path.startswith("driver/win32_x64/"):
                 dest.writestr(path, source.read(path))
-    revision = next(b["revision"] for b in meta["browsers"] if b["name"] == "chromium-headless-shell")
+    revision = next(b["revision"] for b in meta["browsers"] if b["name"] == "chromium")
     return output.getvalue(), revision
 
 
@@ -65,9 +65,9 @@ def build(jar):
                 if not path.endswith("/"):
                     dest.writestr(base + "runtime/" + path.split("/", 1)[1], java.read(path))
         url = ("https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/"
-               f"{revision}/chromium-headless-shell-win64.zip")
-        prefix = base + f"browsers/chromium_headless_shell-{revision}/"
-        with download(url, SHELL_SHA[revision]) as browser:
+               f"{revision}/chromium-win64.zip")
+        prefix = base + f"browsers/chromium-{revision}/"
+        with download(url, CHROMIUM_SHA[revision]) as browser:
             for path in browser.namelist():
                 if not path.endswith("/"):
                     dest.writestr(prefix + path, browser.read(path))
