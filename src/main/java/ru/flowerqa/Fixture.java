@@ -196,20 +196,17 @@ final class Fixture {
     void fillForm() {
         KeyboardInput.type(field("name"), choose(NAMES));
         KeyboardInput.type(field("email"), "qa-" + Integer.toUnsignedString(random.nextInt(), 36) + "@example.invalid");
-        KeyboardInput.type(field("phone"), phone());
+        var phones = new OrderPhones(null, null).resolve(random);
+        KeyboardInput.type(field("phone"), phones.customer().formatted());
         chooseOption("delivery", true);
         String tomorrow = LocalDate.now(SHOP_ZONE).plusDays(1).format(DATE);
         KeyboardInput.type(field("date"), tomorrow);
         chooseOption("time", false);
         KeyboardInput.type(field("recipient"), choose(NAMES));
-        KeyboardInput.type(field("recipient-phone"), phone());
+        KeyboardInput.type(field("recipient-phone"), phones.recipient().formatted());
         KeyboardInput.type(field("address"), choose(STREETS) + " " + (1 + random.nextInt(100)));
         assertThat(field("card")).hasValue("");
         log.accept("Форма заполнена локальными тестовыми данными. Дата доставки: " + tomorrow + ".");
-    }
-
-    private String phone() {
-        return String.format(Locale.ROOT, "+7 9%02d %07d", random.nextInt(100), random.nextInt(10000000));
     }
 
     private void chooseOption(String id, boolean excludePickup) {
