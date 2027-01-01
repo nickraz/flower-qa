@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Цветочный магазин · Панель автотестов</title>
+<title>Цветочный магазин · Панель сценариев</title>
 <style>
 :root{color-scheme:light;--ink:#172e28;--muted:#4e6660;--brand:#15634e;--dark:#102a23;--line:#dce7df;--bg:#f4f7f2;--white:#fff;--mint:#e7f4ec;--r:19px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.63}a{color:inherit}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #bf8d22;outline-offset:3px}
@@ -23,7 +23,7 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
   <span class="tag">Playwright</span>
 </header>
 <main class="wrap">
-  <section class="hero" aria-labelledby="title"><p class="kicker">Playwright · Java 17</p><h1 id="title">Панель автотестов</h1><p class="intro">Сценарии с отметкой «Реальный заказ» отправляют заказ на pervomai-172.ru с почтой test@test.ru и пометкой «Тест, не доставлять.»</p></section>
+  <section class="hero" aria-labelledby="title"><p class="kicker">Playwright · Java 17</p><h1 id="title">Панель сценариев</h1><p class="intro">Сценарии с отметкой «Реальный заказ» отправляют заказ на pervomai-172.ru с почтой test@test.ru и пометкой «Тест, не доставлять.»</p></section>
   <section class="scenarios" aria-labelledby="scenario-title">
     <h2 class="section-title" id="scenario-title">Выберите сценарий</h2>
     <p class="section-sub">Каждый запуск открывает новый сеанс браузера.</p>
@@ -34,6 +34,7 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
       <div class="controls">
         <div class="field"><label for="seed">Seed для повторного прогона</label><input id="seed" name="seed" type="number" min="0" max="2147483647" step="1" placeholder="Автоматически"></div>
         <label class="option" title="Паузы применяются только к локальной имитации поиска"><input type="checkbox" name="realisticDelays"> Паузы 10–30 с на страницах поиска</label>
+        <label class="option"><input type="checkbox" name="showBrowser"> Показывать браузер Playwright</label>
         <button class="primary" type="submit" id="start" disabled>Запустить сценарий</button>
       </div>
       <p class="error" id="error" role="alert"></p>
@@ -141,7 +142,7 @@ form.addEventListener("submit",async event=>{
   if(start.disabled)return;
   submitting=true;actionError="";revision++;render();
   try{
-    const fields=new FormData(form), payload={scenario:fields.get("scenario"),realisticDelays:fields.has("realisticDelays")};
+    const fields=new FormData(form), payload={scenario:fields.get("scenario"),realisticDelays:fields.has("realisticDelays"),showBrowser:fields.has("showBrowser")};
     if(fields.get("seed")!=="")payload.seed=Number(fields.get("seed"));
     const reply=await fetch("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)});
     if(reply.status===409)throw Error("Уже есть активный запуск. Дождитесь его завершения.");
