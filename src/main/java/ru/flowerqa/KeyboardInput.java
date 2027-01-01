@@ -3,7 +3,7 @@ package ru.flowerqa;
 import com.microsoft.playwright.Locator;
 
 final class KeyboardInput {
-    private static final int INTERVAL_MS = 510;
+    private static final int INTERVAL_MS = 334;
 
     private KeyboardInput() {
     }

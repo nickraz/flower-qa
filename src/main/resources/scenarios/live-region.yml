@@ -17,6 +17,5 @@ steps:
   - openForm
   - action: fillForm
     city: Ессентуки
-    address: Ессентуки
   - consent
   - submitOrder
