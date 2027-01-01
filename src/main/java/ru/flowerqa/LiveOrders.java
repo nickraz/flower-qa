@@ -21,6 +21,7 @@ final class LiveOrders {
     private String tariffCity;
     private int delivery;
     private String markedAddress;
+    private String email;
     private Locator radio;
 
     LiveOrders(String scenario, Page page, Consumer<String> log, Shopping shopping, PagePause pause) {
@@ -54,10 +55,11 @@ final class LiveOrders {
         pause.after("Оформление");
     }
 
-    void fillForm(String city, String address, RussianPhone phone, RussianPhone recipient) {
-        KeyboardInput.type(form.locator("[name=Name]"), "Тест " + scenario);
-        KeyboardInput.type(form.locator("[name=Email]"), "test@test.ru");
-        phone.type(form.locator("[name=Phone]"));
+    void fillForm(String city, String address, OrderContacts contacts) {
+        email = contacts.email();
+        KeyboardInput.type(form.locator("[name=Name]"), contacts.customer());
+        KeyboardInput.type(form.locator("[name=Email]"), email);
+        contacts.phones().customer().type(form.locator("[name=Phone]"));
         radio = form.locator("input[name=Доставка][value^='" + city + "']");
         radio.locator("xpath=ancestor::label[1]").click();
         if (tariffCity != null) {
@@ -71,8 +73,8 @@ final class LiveOrders {
         var date = form.locator("[name=Дата]");
         String keys = date.getAttribute("data-tilda-mask") == null ? tomorrow : tomorrow.replace("-", "");
         KeyboardInput.masked(date, keys, tomorrow);
-        KeyboardInput.type(form.locator("[name=Name_2]"), "Тест магазина");
-        recipient.type(form.locator("[name=Phone_2]"));
+        KeyboardInput.type(form.locator("[name=Name_2]"), contacts.recipient());
+        contacts.phones().recipient().type(form.locator("[name=Phone_2]"));
         markedAddress = address + ". Тест, не доставлять.";
         KeyboardInput.type(form.locator("textarea"), markedAddress);
     }
@@ -97,7 +99,10 @@ final class LiveOrders {
                 || !radio.isChecked()) {
             throw new IllegalStateException("Проверьте город и пометку «Тест, не доставлять.»");
         }
-        log.accept("Отправляем один заказ " + scenario + " с test@test.ru");
+        if (email == null || !email.equals(form.locator("[name=Email]").inputValue())) {
+            throw new IllegalStateException("Изменился email тестового заказа");
+        }
+        log.accept("Отправляем один заказ " + scenario + " с " + email);
         form.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(Pattern.compile("Оформить заказ")))
                 .click();
         Locator success = page.locator(".js-successbox:visible, .t-form-success-popup:visible").first();
@@ -106,7 +111,7 @@ final class LiveOrders {
             log.accept(success.innerText());
         } catch (PlaywrightException e) {
             throw new IllegalStateException("Заказ отправлен на проверку. Подтверждение не получено. "
-                    + "Проверьте test@test.ru в панели магазина перед повтором.", e);
+                    + "Проверьте " + email + " в панели магазина перед повтором.", e);
         }
     }
 }

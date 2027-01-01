@@ -24,8 +24,8 @@ final class Session {
         orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop(), pause));
     }
 
-    OrderPhones phones(OrderPhones configured) {
-        return configured.resolve(random);
+    OrderContacts contacts(OrderPhones configured) {
+        return OrderContacts.generate(configured, random);
     }
 
     Page page() {

@@ -81,10 +81,7 @@ final class LiveSteps implements StepModule {
             String city = a.text("city");
             String address = a.text("address");
             var configured = OrderPhones.from(a);
-            return s -> {
-                var phones = s.phones(configured);
-                s.orders().fillForm(city, address, phones.customer(), phones.recipient());
-            };
+            return s -> s.orders().fillForm(city, address, s.contacts(configured));
         });
         registry.add(LIVE, "card", a -> {
             String text = a.text("text");
