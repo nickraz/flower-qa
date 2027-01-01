@@ -41,7 +41,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/runs")
 public class Runner {
     private static final Set<String> SCENARIOS =
-            Set.of("checkout", "cart", "consent", "live-roses", "live-card", "live-quantity");
+            Set.of("checkout", "cart", "consent", "live-roses", "live-card", "live-quantity",
+                    "live-filter", "live-gift", "live-region");
     private static final Pattern ALL_REQUESTS = Pattern.compile(".*");
     private final Map<UUID, Run> runs = new LinkedHashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean();
