@@ -15,6 +15,7 @@ JRE = ("https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.
        "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip")
 JRE_SHA = "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1"
 CHROMIUM_SHA = {"1200": "4b4d412c65ffa6486eebdeb7ca05186c9598f90a60fb67e201fb8afa27776ab6"}
+FIREFOX_SHA = {"1497": "1e8cbb679ed348871ebb71635090f1722a6d461e541ee5e417ec28ab28ace766"}
 
 
 def download(url, digest):
@@ -43,8 +44,8 @@ def windows_driver(data):
         for path in source.namelist():
             if not path.startswith("driver/") or path.startswith("driver/win32_x64/"):
                 dest.writestr(path, source.read(path))
-    revision = next(b["revision"] for b in meta["browsers"] if b["name"] == "chromium")
-    return output.getvalue(), revision
+    revisions = {b["name"]: b["revision"] for b in meta["browsers"]}
+    return output.getvalue(), revisions
 
 
 def build(jar):
@@ -52,7 +53,7 @@ def build(jar):
     base = "FlowerQA/"
     with ZipFile(jar) as source, ZipFile(archive.with_suffix(".part"), "w", ZIP_DEFLATED) as dest:
         driver = next(p for p in source.namelist() if p.startswith("BOOT-INF/lib/driver-bundle-"))
-        bundle, revision = windows_driver(source.read(driver))
+        bundle, revisions = windows_driver(source.read(driver))
         for path in source.namelist():
             if path.endswith("/"):
                 continue
@@ -64,13 +65,15 @@ def build(jar):
             for path in java.namelist():
                 if not path.endswith("/"):
                     dest.writestr(base + "runtime/" + path.split("/", 1)[1], java.read(path))
-        url = ("https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/"
-               f"{revision}/chromium-win64.zip")
-        prefix = base + f"browsers/chromium-{revision}/"
-        with download(url, CHROMIUM_SHA[revision]) as browser:
-            for path in browser.namelist():
-                if not path.endswith("/"):
-                    dest.writestr(prefix + path, browser.read(path))
+        for name, hashes in (("chromium", CHROMIUM_SHA), ("firefox", FIREFOX_SHA)):
+            revision = revisions[name]
+            url = ("https://cdn.playwright.dev/dbazure/download/playwright/builds/"
+                   f"{name}/{revision}/{name}-win64.zip")
+            prefix = base + f"browsers/{name}-{revision}/"
+            with download(url, hashes[revision]) as browser:
+                for path in browser.namelist():
+                    if not path.endswith("/"):
+                        dest.writestr(prefix + path, browser.read(path))
         for name in ("Start.cmd", "README.txt"):
             text = (HERE / name).read_text(encoding="utf-8").replace("\n", "\r\n")
             dest.writestr(base + name, text.encode("ascii" if name.endswith(".cmd") else "utf-8-sig"))
