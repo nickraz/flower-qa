@@ -66,4 +66,54 @@ class LiveSelectionTest {
             assertEquals("about:blank", page.url());
         }
     }
+
+    @Test
+    void threeItemsRouteChecksTheSubtotalBeforeCheckout() throws Exception {
+        var catalog = new ScenarioCatalog(new PathMatchingResourcePatternResolver(),
+                List.of(new FixtureSteps(), new LiveSteps()));
+        var route = catalog.find("live-three-items");
+        try (var playwright = Playwright.create();
+             var browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setChannel("chromium"))) {
+            var page = browser.newPage();
+            page.setContent("""
+                    <div id="cards"></div>
+                    <div class="t-store__prod-popup__name" id="product"></div>
+                    <div class="t-store__prod-popup__price-value" id="price"></div>
+                    <a href="#order" id="add">Добавить</a>
+                    <button class="t706__carticon-wrapper js-carticon-counter" id="counter">0</button>
+                    <div class="t706__sidebar">
+                      <div id="rows"></div>
+                      <span class="t706__cartwin-prodamount-price" id="total">6 150</span>
+                    </div>
+                    <script>
+                      for (const [name, cost] of [['Сумочка 01',2800],['Зайка',2400],
+                          ['Конфеты Ferrero Rocher (200 гр.)',950]]) {
+                        const card = document.createElement('div');
+                        card.className = 't-store__card';
+                        card.innerHTML = '<span class="js-product-name">'+name+'</span>'
+                            + '<span class="js-product-price">'+cost+'</span>'
+                            + '<button class="js-store-prod-btn">Подробнее</button>';
+                        card.onclick = () => {product.textContent=name; price.textContent=cost;};
+                        cards.append(card);
+                      }
+                      add.onclick = () => {
+                        rows.innerHTML += '<div class="t706__product"><span class="t706__product-title">'
+                            + product.textContent + '</span></div>';
+                        counter.textContent = rows.childElementCount;
+                        return false;
+                      };
+                    </script>
+                    """);
+            var log = new ArrayList<String>();
+            var session = new Session(route.info().id(), page, "", new Random(172), false,
+                    log::add, new CheckoutConfirmation(false, waiting -> { }));
+            route.steps().stream().filter(step -> List.of("selectProduct", "selectNamed", "openCart")
+                    .contains(step.name())).forEach(step -> step.action().accept(session));
+            assertEquals(3, page.locator(".t706__product").count());
+            assertTrue(log.contains("Проверена сумма 6150 руб."));
+            page.locator("#total").evaluate("el => el.textContent = '6 151'");
+            var error = assertThrows(IllegalStateException.class, session.shop()::openCart);
+            assertTrue(error.getMessage().contains("ожидалось 6150"));
+        }
+    }
 }
