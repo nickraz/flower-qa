@@ -54,15 +54,13 @@ public class Runner {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public synchronized ResponseEntity<Result> start(@RequestBody Start input) {
-        if (input.scenario() == null
-                || catalog.find(input.scenario()) == null
-                || (input.seed() != null && input.seed() < 0)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Неверный сценарий или seed");
+        if (input.scenario() == null || catalog.find(input.scenario()) == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Неверный сценарий");
         }
         if (!busy.compareAndSet(false, true)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Дождитесь окончания текущего прогона");
         }
-        int seed = input.seed() != null ? input.seed() : ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE);
+        int seed = ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE);
         var run = new Run(UUID.randomUUID(), input.scenario(), seed);
         if (runs.size() >= 25) {
             runs.remove(runs.keySet().iterator().next());
@@ -127,7 +125,7 @@ public class Runner {
         worker.shutdownNow();
     }
 
-    public record Start(String scenario, Integer seed, boolean realisticDelays, boolean showBrowser) {
+    public record Start(String scenario, boolean realisticDelays, boolean showBrowser) {
     }
 
     public record Event(Instant time, String message) {
