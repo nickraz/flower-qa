@@ -62,7 +62,7 @@ public class Runner {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Дождитесь окончания текущего прогона");
         }
         int seed = ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE);
-        var run = new Run(UUID.randomUUID(), input.scenario(), seed, input.useVpn());
+        var run = new Run(UUID.randomUUID(), input.scenario(), seed, input.useVpn(), input.browser().resolve());
         if (runs.size() >= 25) {
             runs.remove(runs.keySet().iterator().next());
         }
@@ -87,11 +87,11 @@ public class Runner {
         String outcome = "Все проверки пройдены.";
         try (Playwright playwright = run.createPlaywright();
              HappClient vpn = run.prepare(playwright);
-             Browser browser = playwright.chromium().launch(run.options(input.showBrowser(), vpn));
+             Browser browser = run.browser.type(playwright).launch(run.options(input.showBrowser(), vpn));
              BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK).setLocale("ru-RU").setTimezoneId("Europe/Moscow")
                      .setViewportSize(1280, 900))) {
-            run.log("Chromium запущен. Открываем вкладку.");
+            run.log(run.browser.label + " запущен. Открываем вкладку.");
             var scenario = catalog.find(run.scenario);
             Page page = context.newPage();
             page.setDefaultTimeout(30000);
@@ -110,7 +110,7 @@ public class Runner {
         } catch (RuntimeException | AssertionError problem) {
             String message = Objects.toString(problem.getMessage(), problem.getClass().getSimpleName()).strip();
             if (message.contains("Executable doesn't exist")) {
-                message = "Chromium не найден. Установите его по инструкции в README. " + message;
+                message = run.browser.label + " не найден. Установите его по инструкции в README. " + message;
             }
             if (message.length() > 900) {
                 message = message.substring(0, 900);
@@ -130,7 +130,35 @@ public class Runner {
         worker.shutdownNow();
     }
 
-    public record Start(String scenario, boolean showBrowser, boolean useVpn) {
+    public enum BrowserChoice {
+        CHROMIUM("Chromium"), FIREFOX("Firefox"), RANDOM("Случайный");
+
+        final String label;
+
+        BrowserChoice(String label) {
+            this.label = label;
+        }
+
+        BrowserChoice resolve() {
+            if (this == RANDOM) {
+                return ThreadLocalRandom.current().nextBoolean() ? CHROMIUM : FIREFOX;
+            }
+            return this;
+        }
+
+        BrowserType type(Playwright playwright) {
+            return switch (this) {
+                case CHROMIUM -> playwright.chromium();
+                case FIREFOX -> playwright.firefox();
+                case RANDOM -> throw new IllegalStateException("Браузер ещё не выбран");
+            };
+        }
+    }
+
+    public record Start(String scenario, boolean showBrowser, boolean useVpn, BrowserChoice browser) {
+        public Start {
+            browser = browser == null ? BrowserChoice.CHROMIUM : browser;
+        }
     }
 
     public record Event(Instant time, String message) {
@@ -138,7 +166,7 @@ public class Runner {
 
     public record Result(UUID id, String scenario, int seed, String status, List<Event> events,
                          Instant startedAt, Instant finishedAt, boolean screenshot,
-                         boolean useVpn, List<Event> happEvents, String vpnCountry) {
+                         boolean useVpn, List<Event> happEvents, String vpnCountry, BrowserChoice browser) {
     }
 
     private static final class Run {
@@ -152,10 +180,12 @@ public class Runner {
         Instant startedAt;
         Instant finishedAt;
         volatile byte[] png;
-        Path chromium;
+        final BrowserChoice browser;
+        Path executable;
         private volatile HappClient activeVpn;
 
-        Run(UUID id, String scenario, int seed, boolean useVpn) {
+        Run(UUID id, String scenario, int seed, boolean useVpn, BrowserChoice browser) {
+            this.browser = browser;
             this.useVpn = useVpn;
             this.id = id;
             this.scenario = scenario;
@@ -176,11 +206,11 @@ public class Runner {
         synchronized void start() {
             status = "RUNNING";
             startedAt = Instant.now();
-            log("Инициализируем Playwright.");
+            log("Инициализируем Playwright для " + browser.label + ".");
         }
 
         HappClient prepare(Playwright playwright) {
-            chromium = ChromiumSetup.prepare(playwright.chromium(), this::log);
+            executable = BrowserSetup.prepare(browser.type(playwright), this::log);
             if (!useVpn) {
                 return null;
             }
@@ -195,13 +225,15 @@ public class Runner {
         }
 
         BrowserType.LaunchOptions options(boolean showBrowser, HappClient vpn) {
-            var options = new BrowserType.LaunchOptions().setChannel("chromium")
-                    .setExecutablePath(chromium).setHeadless(!showBrowser);
+            var options = new BrowserType.LaunchOptions().setExecutablePath(executable).setHeadless(!showBrowser);
+            if (browser == BrowserChoice.CHROMIUM) {
+                options.setChannel("chromium");
+            }
             if (vpn != null) {
                 options.setProxy(vpn.proxy());
                 log("Проверка VPN пройдена.");
             }
-            log(showBrowser ? "Запускаем Chromium с окном" : "Запускаем Chromium без окна");
+            log("Запускаем " + browser.label + (showBrowser ? " с окном" : " без окна"));
             return options;
         }
 
@@ -220,7 +252,7 @@ public class Runner {
 
         synchronized Result snapshot() {
             return new Result(id, scenario, seed, status, List.copyOf(events), startedAt, finishedAt, png != null,
-                    useVpn, List.copyOf(happEvents), activeVpn == null ? null : activeVpn.activeCountry());
+                    useVpn, List.copyOf(happEvents), activeVpn == null ? null : activeVpn.activeCountry(), browser);
         }
     }
 }

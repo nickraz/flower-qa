@@ -26,6 +26,8 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
   overflow-wrap:anywhere;padding:7px 12px;background:var(--dark);color:white;border-radius:9px;
   font-size:14px;font-weight:550;letter-spacing:normal;box-shadow:0 3px 12px #102a2326}
 #vpn-badge:is(:hover,:focus) #vpn-country{display:block}
+.option select{font:inherit;font-weight:600;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;cursor:pointer}
+.option select:focus-visible{outline:3px solid #bf8d22;outline-offset:3px}
 </style>
 </head>
 <body>
@@ -50,6 +52,13 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
         <legend class="sr-only">Сценарии тестирования</legend>
       </fieldset>
       <div class="controls">
+        <label class="option">Браузер
+          <select name="browser">
+            <option value="CHROMIUM">Chromium</option>
+            <option value="FIREFOX">Firefox</option>
+            <option value="RANDOM">Случайный</option>
+          </select>
+        </label>
         <label class="option"><input type="checkbox" name="showBrowser"> Показывать браузер Playwright</label>
         <label class="option"><input type="checkbox" name="useVpn" id="use-vpn" checked aria-controls="happ-panel"> Использовать VPN</label>
         <button class="primary" type="submit" id="start" disabled>Запустить сценарий</button>
@@ -113,7 +122,7 @@ function render(){
   $("error").textContent=actionError||pollError;
   $("count").textContent=runs.length?String(runs.length):"";
   if(!runs.some(run=>run.id===selected))selected=runs[0]?.id??null;
-  const listKey=JSON.stringify([selected,connected,runs.map(run=>[run.id,run.status,run.startedAt,run.scenario])]);
+  const listKey=JSON.stringify([selected,connected,runs.map(run=>[run.id,run.status,run.startedAt,run.scenario,run.browser])]);
   if(listKey!==renderedList){
     renderedList=listKey;
     const previouslyFocused=document.activeElement?.dataset?.runId, scroll=historyBox.scrollTop;
@@ -121,7 +130,7 @@ function render(){
       const button=el("button","run"), [label,state]=statuses[run.status]||[run.status,""];
       button.type="button";button.dataset.runId=String(run.id);
       if(run.id===selected)button.setAttribute("aria-current","true");
-      button.append(el("span","run-title",scenarios.get(run.scenario)?.title||run.scenario),el("span","state "+state,label),el("span","run-date",fmt(run.startedAt,dateFormat)));
+      button.append(el("span","run-title",scenarios.get(run.scenario)?.title||run.scenario),el("span","state "+state,label),el("span","run-date",fmt(run.startedAt,dateFormat)+" · "+(run.browser==="FIREFOX"?"Firefox":"Chromium")));
       button.addEventListener("click",()=>changeSelection(run.id));return button;
     });
     historyBox.replaceChildren(...(rows.length?rows:[el("p","empty",connected?"Нет запусков. Выберите сценарий выше.":"Ожидание соединения…")]));
@@ -176,7 +185,7 @@ form.addEventListener("submit",async event=>{
   if(start.disabled)return;
   submitting=true;actionError="";revision++;render();
   try{
-    const fields=new FormData(form), payload={scenario:fields.get("scenario"),showBrowser:fields.has("showBrowser"),useVpn:fields.has("useVpn")};
+    const fields=new FormData(form), payload={scenario:fields.get("scenario"),browser:fields.get("browser"),showBrowser:fields.has("showBrowser"),useVpn:fields.has("useVpn")};
     const reply=await fetch("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)});
     if(reply.status===409)throw Error("Уже есть активный запуск. Дождитесь его завершения.");
     if(!reply.ok)throw Error("Не удалось запустить сценарий. Проверьте параметры и повторите.");
