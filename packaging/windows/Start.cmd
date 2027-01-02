@@ -8,6 +8,7 @@ if not exist "app\scenarios\*.yml" goto incomplete
 set "PLAYWRIGHT_BROWSERS_PATH=%CD%\browsers"
 set "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1"
 set "PLAYWRIGHT_NODEJS_PATH="
+if not defined HAPP_EXE for %%I in (happ.exe) do set "HAPP_EXE=%%~$PATH:I"
 echo Starting Flower QA. Please keep this window open.
 echo Close this window to stop the service.
 "runtime\bin\java.exe" -Dfile.encoding=UTF-8 -cp "app;lib\*" ru.flowerqa.PortableLauncher

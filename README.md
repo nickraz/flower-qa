@@ -182,3 +182,15 @@ python packaging/windows/build.py target/flower-qa-1.0.0.jar
 
 В истории API поле `happEvents` содержит последние 200 сообщений клиента на прогон.
 В них могут быть имена серверов и IP-адреса. Учитывайте это при публикации журналов.
+
+Если в PowerShell список серверов доступен, а Flower QA не запускает клиент,
+закройте прежний экземпляр сервиса. В папке распакованной сборки выполните
+следующие команды в том же PowerShell.
+
+```powershell
+$env:HAPP_EXE = (Get-Command happ.exe -CommandType Application -ErrorAction Stop).Source
+.\Start.cmd
+```
+
+Переменная `HAPP_EXE` задаёт путь к исполняемому файлу для обеих команд
+`list` и `connect`. Без неё Start.cmd ищет happ.exe в PATH.

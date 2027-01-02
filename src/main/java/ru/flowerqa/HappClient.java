@@ -46,12 +46,16 @@ final class HappClient implements AutoCloseable {
     static HappClient connect(Consumer<String> log) {
         try {
             log.accept("Получаем серверы активной подписки.");
-            var ids = candidates(list());
+            String exe = System.getenv("HAPP_EXE");
+            if (exe == null || exe.isBlank()) {
+                exe = "happ";
+            }
+            var ids = candidates(list(new ProcessBuilder(exe, "list")));
             Collections.shuffle(ids);
             log.accept("Подходящих серверов: " + ids.size());
             for (String id : ids) {
                 log.accept("Подключаемся к серверу №" + id);
-                HappClient client = launch(id, log);
+                HappClient client = launch(exe, id, log);
                 boolean ready = false;
                 try {
                     ready = client.awaitReady();
@@ -67,8 +71,10 @@ final class HappClient implements AutoCloseable {
                 }
             }
             log.accept("Нет доступных серверов VPN.");
-        } catch (IOException | ExecutionException e) {
-            log.accept("Ошибка запуска или чтения happ. Проверьте PATH и подписку.");
+        } catch (IOException e) {
+            log.accept(diagnostic(e.getMessage()));
+        } catch (ExecutionException e) {
+            log.accept("Не удалось прочитать вывод happ: " + diagnostic(e.getCause().toString()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             log.accept("Подключение прервано.");
@@ -76,29 +82,49 @@ final class HappClient implements AutoCloseable {
         throw new IllegalStateException("Не удалось подключиться к VPN. См. журнал HAPP.");
     }
 
-    private static String list() throws IOException, InterruptedException, ExecutionException {
-        Process list = new ProcessBuilder("happ", "list").redirectErrorStream(true).start();
+    private static String diagnostic(String message) {
+        String safe = String.valueOf(message).replaceAll("\\S+://\\S+", "[URL]").strip();
+        return safe.substring(0, Math.min(500, safe.length()));
+    }
+
+    static String list(ProcessBuilder command) throws IOException, InterruptedException, ExecutionException {
+        Process list;
+        try {
+            list = command.redirectErrorStream(true).start();
+        } catch (IOException e) {
+            throw new IOException("Не удалось запустить happ list. Проверьте PATH или задайте HAPP_EXE. "
+                    + e.getMessage(), e);
+        }
         var output = new StringBuilder();
         var done = read(list, line -> output.append(line).append('\n'));
         try {
-            if (!list.waitFor(10, TimeUnit.SECONDS) || list.exitValue() != 0) {
-                throw new IOException("happ list failed");
+            if (!list.waitFor(10, TimeUnit.SECONDS)) {
+                throw new IOException("happ list не завершился за 10 секунд.");
             }
-            done.get();
+            done.get(2, TimeUnit.SECONDS);
+            if (list.exitValue() != 0) {
+                String reason = diagnostic(output.toString());
+                if (reason.contains("no subscription specified and none is active")) {
+                    reason = "Нет активной подписки. Проверьте happ sub list под пользователем сервиса.";
+                }
+                throw new IOException("happ list завершился с кодом " + list.exitValue() + ". " + reason);
+            }
             return output.toString();
+        } catch (TimeoutException e) {
+            throw new IOException("Истекло время чтения вывода happ list.", e);
         } finally {
             list.destroyForcibly();
         }
     }
 
-    private static HappClient launch(String id, Consumer<String> log) throws IOException {
+    private static HappClient launch(String exe, String id, Consumer<String> log) throws IOException {
         int socks;
         int http;
         try (var first = new ServerSocket(0); var second = new ServerSocket(0)) {
             socks = first.getLocalPort();
             http = second.getLocalPort();
         }
-        Process process = new ProcessBuilder("happ", "connect", id, "--mode", "proxy",
+        Process process = new ProcessBuilder(exe, "connect", id, "--mode", "proxy",
                 "--system-proxy=false", "--auto-update=false", "--health-check",
                 "--socks", String.valueOf(socks), "--http", String.valueOf(http))
                 .redirectErrorStream(true).start();
@@ -130,8 +156,7 @@ final class HappClient implements AutoCloseable {
             if (line.equals("Press Ctrl+C to disconnect.")) {
                 ready.complete(true);
             } else if (!line.isBlank()) {
-                String safe = line.replaceAll("\\S+://\\S+", "[URL]");
-                log.accept(safe.substring(0, Math.min(500, safe.length())));
+                log.accept(diagnostic(line));
             }
         }).whenComplete((ignored, error) -> ready.complete(false));
         try {
