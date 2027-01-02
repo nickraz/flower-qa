@@ -1,6 +1,6 @@
 id: live-three-items
 title: Три подарка
-description: Сумочка с цветами, игрушка и Ferrero Rocher в одной корзине.
+description: Сумочка с цветами, игрушка и конфеты или подарочный набор в одной корзине.
 order: 180
 target: LIVE
 steps:
@@ -9,7 +9,11 @@ steps:
   - {action: visit, menu: Подарки, section: Игрушки}
   - {action: selectNamed, name: Зайка, buy: true}
   - {action: visit, menu: Подарки, section: Конфеты}
-  - {action: selectNamed, name: Конфеты Ferrero Rocher (200 гр.), buy: true}
+  - action: selectNamed
+    name: Конфеты Ferrero Rocher (200 гр.)
+    buy: true
+    fallbackPath: /cvety-i-sladosti
+    fallbackName: Подарочный набор 07
   - openCart
   - openForm
   - {action: fillForm, city: Пятигорск}

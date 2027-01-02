@@ -73,6 +73,9 @@ class ScenarioCatalogTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"{action: selectLoaded, position: 0, buy: true}", "{action: filterBy, field: Цвет}",
+        "{action: selectFirst, required: 0}",
+        "{action: selectNamed, name: Набор, buy: true, fallbackPath: /gifts}",
+        "{action: selectNamed, name: Набор, buy: true, fallbackPath: //outside, fallbackName: Другой}",
         "{action: selectNamed, name: Букет}", "{action: changeVariant, from: 7 роз}",
         "{action: removeProduct, position: -1}", "{action: fillForm, city: Пятигорск, time: 12}"})
     void rejectsInvalidLiveSteps(String step) {

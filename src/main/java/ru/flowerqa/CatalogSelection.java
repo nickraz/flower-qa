@@ -26,7 +26,18 @@ final class CatalogSelection {
     }
 
     void selectNamed(String name, boolean buy) {
-        shop.product(named(name).first(), buy);
+        selectNamed(name, buy, null, null);
+    }
+
+    void selectNamed(String name, boolean buy, String fallbackPath, String fallbackName) {
+        if (!buy) {
+            shop.view(named(name).first());
+        } else if (fallbackPath == null) {
+            shop.purchase(cards, 1, name, 1, false);
+        } else if (!shop.choose(cards, 1, name, 1, false)) {
+            shop.fallback(fallbackPath);
+            shop.purchase(cards, 1, fallbackName, 1, false);
+        }
     }
 
     void filter(String field, String value) {
@@ -60,13 +71,8 @@ final class CatalogSelection {
     }
 
     void buyDiscounted() {
-        var card = page.locator(".t-store__card:visible:has(.js-store-prod-price-old-val:visible)").first();
-        int old = Shopping.amount(card.locator(".js-store-prod-price-old-val").innerText());
-        int current = Shopping.amount(card.locator(".js-product-price").innerText());
-        if (current <= 0 || current >= old) {
-            throw new IllegalStateException("Нет снижения цены");
-        }
-        shop.product(card, true);
+        var discounted = page.locator(".t-store__card:visible:has(.js-store-prod-price-old-val:visible)");
+        shop.purchase(discounted, 1, null, 1, true);
     }
 
     void loadMore() {
@@ -91,7 +97,11 @@ final class CatalogSelection {
         if (!named(name).first().isVisible()) {
             expand(cards.count());
         }
-        selectNamed(name, buy);
+        if (buy) {
+            shop.purchaseLoaded(cards, loaded, name);
+        } else {
+            shop.view(named(name).first());
+        }
     }
 
     void changeVariant(String from, String to) {
