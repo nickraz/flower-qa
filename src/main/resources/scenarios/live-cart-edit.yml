@@ -7,7 +7,7 @@ steps:
   - {action: navigate, path: /bukety}
   - {action: selectProduct, position: 1, buy: true}
   - back
-  - {action: selectProduct, position: 2, buy: true}
+  - {action: selectProduct, position: 2, buy: true, required: 2}
   - openCart
   - {action: removeProduct, position: 1}
   - {action: quantity, count: 2}

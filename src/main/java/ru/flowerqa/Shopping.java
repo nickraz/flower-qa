@@ -39,12 +39,21 @@ final class Shopping {
         return Integer.parseInt(value.replaceAll("[,.]00", "").replaceAll("\\D", ""));
     }
 
-    private void add() {
-        page.locator("a[href='#order']:visible:not(.t-store__prod-popup__btn_disabled)").first().click();
-        page.locator(".t706__carticon-wrapper:visible").waitFor();
+    private void add(Item item) {
+        Locator counter = page.locator(".js-carticon-counter").first();
         if (!items.isEmpty()) {
-            assertThat(page.locator(".js-carticon-counter").first()).hasText(Integer.toString(items.size()));
+            // After navigation the store restores the existing cart asynchronously.
+            assertThat(counter).hasText(Integer.toString(items.size()));
         }
+        Locator action = page.locator("a[href='#order']:visible").first();
+        if (unavailable(action)) {
+            throw new IllegalStateException("Выбранного варианта нет в наличии. Заказ не отправлен.");
+        }
+        action.click();
+        page.locator(".t706__carticon-wrapper:visible").waitFor();
+        assertThat(counter).hasText(Integer.toString(items.size() + 1));
+        items.add(item);
+        subtotal += item.price();
     }
 
     void navigate(String path) {
@@ -57,13 +66,6 @@ final class Shopping {
         pause.after("Возврат в каталог");
     }
 
-    void selectFirst() {
-        text("Заказать").click();
-        page.locator("a[href='#order']:visible").first().waitFor();
-        pause.after("Карточка товара");
-        add();
-    }
-
     void visit(String section, String menu) {
         if (!menu.isEmpty()) {
             text(menu).hover();
@@ -72,23 +74,96 @@ final class Shopping {
         pause.after(section);
     }
 
-    void select(int position, boolean buy) {
-        product(page.locator(CARDS).nth(position - 1), buy);
+    void select(int position, boolean buy, int required) {
+        Locator cards = page.locator(CARDS);
+        if (!buy) {
+            view(cards.nth(position - 1));
+            return;
+        }
+        purchase(cards, position, null, required, false);
     }
 
     void gift(String name, String menu, String fallback) {
-        Locator cards = page.locator(CARDS).filter(new Locator.FilterOptions().setHasText(name));
-        if (!tryProduct(cards.first(), true)) {
+        Locator cards = page.locator(CARDS);
+        cards.first().waitFor();
+        Locator gifts = cards.filter(new Locator.FilterOptions().setHasText(name));
+        if (gifts.count() == 0 || !choose(gifts, 1, null, 1, false)) {
             log.accept("Запасной раздел — " + fallback);
             visit(fallback, menu);
-            select(1, true);
+            select(1, true, 1);
         }
     }
 
-    void product(Locator card, boolean buy) {
-        if (!tryProduct(card, buy)) {
-            throw new IllegalStateException("Нет в наличии. Заказ не отправлен.");
+    void view(Locator card) {
+        tryProduct(card, false);
+    }
+
+    void purchase(Locator cards, int position, String preferred, int required, boolean discount) {
+        if (!choose(cards, position, preferred, required, discount)) {
+            throw new IllegalStateException("Нет в наличии подходящих товаров. Заказ не отправлен.");
         }
+    }
+
+    void fallback(String path) {
+        log.accept("В текущей выборке нет подходящих товаров. Запасной раздел — " + path);
+        navigate(path);
+    }
+
+    void purchaseLoaded(Locator cards, List<String> loaded, String name) {
+        if (!tryNames(cards, loaded, loaded.indexOf(name), 1, false)) {
+            throw new IllegalStateException("Нет в наличии товаров из загруженной группы. Заказ не отправлен.");
+        }
+    }
+
+    boolean choose(Locator cards, int position, String preferred, int required, boolean discount) {
+        cards.first().waitFor();
+        List<String> names = cards.locator(".js-product-name").allInnerTexts().stream().map(String::strip).toList();
+        int start = preferred == null ? position - 1 : names.indexOf(preferred);
+        if (start < 0 || start >= names.size()) {
+            log.accept("В каталоге нет " + (preferred == null ? "позиции №" + position : preferred)
+                    + ". Ищем замену.");
+            start = 0;
+        }
+        return tryNames(cards, names, start, required, discount);
+    }
+
+    private boolean tryNames(Locator cards, List<String> names, int start, int required, boolean discount) {
+        boolean returnToList = false;
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get((start + i) % names.size());
+            if (items.stream().anyMatch(item -> item.name().equals(name))) {
+                continue;
+            }
+            if (returnToList) {
+                back();
+                returnToList = false;
+            }
+            Locator card = cards.filter(new Locator.FilterOptions().setHas(
+                    page.getByText(name, new Page.GetByTextOptions().setExact(true)))).first();
+            String stock = card.getAttribute("data-product-inv");
+            if (stock != null && !stock.isBlank() && Integer.parseInt(stock) < required) {
+                log.accept(name + " — недостаточно товара. Остаток " + stock + ", нужно " + required + ".");
+                continue;
+            }
+            if (discount) {
+                int old = amount(card.locator(".js-store-prod-price-old-val").innerText());
+                int current = amount(card.locator(".js-product-price").innerText());
+                if (current <= 0 || current >= old) {
+                    throw new IllegalStateException("Нет снижения цены");
+                }
+            }
+            if (tryProduct(card, true)) {
+                return true;
+            }
+            returnToList = true;
+        }
+        return false;
+    }
+
+    private boolean unavailable(Locator action) {
+        return action.innerText().contains("Нет в наличии") || action.isDisabled()
+                || "true".equals(action.getAttribute("aria-disabled"))
+                || action.locator("xpath=self::*[contains(@class,'t-store__prod-popup__btn_disabled')]").count() > 0;
     }
 
     private boolean tryProduct(Locator card, boolean buy) {
@@ -103,15 +178,13 @@ final class Shopping {
         if (amount(page.locator(".t-store__prod-popup__price-value:visible").first().innerText()) != price) {
             throw new IllegalStateException("Цена в карточке отличается от каталога: " + name);
         }
-        if (action.innerText().contains("Нет в наличии")) {
+        if (unavailable(action)) {
             log.accept(name + " — нет в наличии.");
             return !buy;
         }
         log.accept(name + " — " + price + " руб.");
         if (buy) {
-            items.add(new Item(name, price, null));
-            subtotal += price;
-            add();
+            add(new Item(name, price, null));
         }
         return true;
     }
@@ -119,9 +192,7 @@ final class Shopping {
     void buyCurrent(String variant) {
         String name = page.locator(".t-store__prod-popup__name:visible").first().innerText().strip();
         int price = amount(page.locator(".t-store__prod-popup__price-value:visible").first().innerText());
-        items.add(new Item(name, price, variant));
-        subtotal += price;
-        add();
+        add(new Item(name, price, variant));
     }
 
     void filter(int count) {

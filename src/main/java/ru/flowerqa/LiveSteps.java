@@ -39,7 +39,12 @@ final class LiveSteps implements StepModule {
         registry.add("selectNamed", a -> {
             String name = a.text("name");
             boolean buy = a.flag("buy");
-            return s -> s.catalog().selectNamed(name, buy);
+            String fallback = a.optional("fallbackPath", null);
+            if (fallback != null && (!buy || !fallback.matches("/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*"))) {
+                throw new IllegalArgumentException("Для запасного раздела нужны buy: true и путь магазина");
+            }
+            String fallbackName = fallback == null ? null : a.text("fallbackName");
+            return s -> s.catalog().selectNamed(name, buy, fallback, fallbackName);
         });
         registry.add("loadMore", a -> s -> s.catalog().loadMore());
         registry.add("selectLoaded", a -> {
@@ -56,11 +61,15 @@ final class LiveSteps implements StepModule {
     }
 
     private void registerProducts(StepRegistry registry) {
-        registry.add("selectFirst", a -> s -> s.shop().selectFirst());
+        registry.add("selectFirst", a -> {
+            int required = a.numberOr("required", 1, 99, 1);
+            return s -> s.shop().select(1, true, required);
+        });
         registry.add("selectProduct", a -> {
             int position = a.number("position", 1, 1000);
             boolean buy = a.flag("buy");
-            return s -> s.shop().select(position, buy);
+            int required = a.numberOr("required", 1, 99, 1);
+            return s -> s.shop().select(position, buy, required);
         });
         registry.add("selectGift", a -> {
             String name = a.text("name");

@@ -33,6 +33,10 @@ final class Arguments {
         throw new IllegalArgumentException(key + " должен быть целым числом от " + min + " до " + max);
     }
 
+    int numberOr(String key, int min, int max, int fallback) {
+        return values.containsKey(key) ? number(key, min, max) : fallback;
+    }
+
     boolean flag(String key) {
         if (values.remove(key) instanceof Boolean flag) {
             return flag;

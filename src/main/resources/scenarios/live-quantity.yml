@@ -5,7 +5,7 @@ order: 60
 target: LIVE
 steps:
   - {action: navigate, path: /vitrina}
-  - selectFirst
+  - {action: selectFirst, required: 2}
   - openCart
   - {action: quantity, count: 2}
   - openForm
