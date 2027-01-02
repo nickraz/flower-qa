@@ -132,8 +132,10 @@ steps:
 
 ## Проверка и расширение
 
-`mvn clean package` запускает Checkstyle и тесты каталога. Для браузерных прогонов установите
-Chromium командой `mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"`.
+`mvn clean package` запускает Checkstyle и тесты каталога. Перед подключением VPN сервис проверяет наличие нужной версии Chromium.
+В Windows он также проверяет `%LOCALAPPDATA%\ms-playwright`. Если браузер отсутствует,
+сервис запускает его установку с таймаутом 5 минут. Переносимая сборка использует
+комплектный браузер и отключает загрузку. Для ручной установки используйте команду `mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"`.
 Запустите `java -jar target/flower-qa-1.0.0.jar` и откройте http://127.0.0.1:8080/.
 Команда `python3 scripts/smoke.py` проверяет панель, каталог и историю без запуска сценариев.
 
@@ -167,3 +169,38 @@ python packaging/windows/build.py target/flower-qa-1.0.0.jar
 Архив появится в `target`. Скрипт проверяет SHA-256 загрузок и выбирает ревизию
 браузера из драйвера Playwright. При обновлении Playwright на другую ревизию
 добавьте проверенную контрольную сумму в `CHROMIUM_SHA`.
+
+## VPN для Playwright
+
+Флажок «Использовать VPN» (`useVpn` в запросе `POST /api/runs`) открывает
+отдельный журнал HAPP для выбранного прогона. Снятие флажка скрывает журнал.
+На уже запущенный сценарий изменение флажка не влияет. По умолчанию VPN выключен.
+
+Для запуска с VPN нужен [happ](https://github.com/GenkaOk/happ-cli)
+с активной подпиской у пользователя сервиса. Сервис читает `happ list` и в случайном
+порядке пробует поддерживаемые серверы, кроме TAG с «Автовыбор» или «Белые списки».
+После успешной проверки HAPP Chromium использует локальный SOCKS5 до конца прогона.
+Если подключиться не удалось, сценарий завершается до открытия браузера.
+
+В истории API поле `happEvents` содержит последние 200 сообщений клиента на прогон.
+В них могут быть имена серверов и IP-адреса. Учитывайте это при публикации журналов.
+
+Если в PowerShell список серверов доступен, а Flower QA не запускает клиент,
+закройте прежний экземпляр сервиса. В папке распакованной сборки выполните
+следующие команды в том же PowerShell.
+
+```powershell
+$env:HAPP_EXE = (Get-Command happ.exe -CommandType Application -ErrorAction Stop).Source
+.\Start.cmd
+```
+
+Переменная `HAPP_EXE` задаёт путь к исполняемому файлу для обеих команд
+`list` и `connect`. В Windows без этой переменной приложение ищет `happ.exe`
+в PATH, затем в `%LOCALAPPDATA%\mise\shims`. Поиск работает и при запуске из IDE.
+
+Если найденная команда — обёртка mise, сервис ищет `mise.exe` в PATH и
+`%USERPROFILE%\.local\bin`. Команда `mise which happ` определяет исполняемый файл
+для прямого запуска. Если mise.exe не найден, сервис проверяет
+`%LOCALAPPDATA%\mise\installs\github-genka-ok-happ-cli\latest\happ.exe`.
+В IDE можно явно указать путь из вывода `mise which happ` в переменной
+`HAPP_EXE` конфигурации запуска.
