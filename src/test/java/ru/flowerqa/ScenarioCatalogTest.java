@@ -124,7 +124,7 @@ class ScenarioCatalogTest {
                 """;
         var catalog = new ScenarioCatalog(resources(yaml), List.of(extra));
         var scenario = catalog.find("extra");
-        assertThrows(IllegalStateException.class, () -> scenario.execute(null, new Random(0), false, seen::add,
+        assertThrows(IllegalStateException.class, () -> scenario.execute(null, new Random(0), seen::add,
                 new CheckoutConfirmation(false, waiting -> { })));
         assertEquals(List.of("Шаг 1 / 4 · record", "first", "Шаг 2 / 4 · record", "second",
                 "Шаг 3 / 4 · record"), seen);
