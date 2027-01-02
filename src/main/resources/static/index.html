@@ -16,9 +16,25 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
 @media(max-width:720px){.wrap{width:calc(100% - 28px)}.top{min-height:64px}.cards{grid-template-columns:1fr;gap:8px}.card{min-height:unset;padding:12px 14px}.results{grid-template-columns:1fr}.history{max-height:205px}.controls{gap:9px 13px}.primary{margin-left:0}}@media(max-width:420px){.controls{align-items:stretch;flex-direction:column}.option{min-height:30px}.tag{padding:4px 8px}.identity{gap:7px;font-size:.9rem}.mark{width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #captcha{position:sticky;top:8px;z-index:5;padding:16px;border:1px solid #d39224;border-radius:12px;background:#fff3cd;color:#653d00}
+#vpn-badge{position:fixed;right:16px;bottom:18px;z-index:6;border:1px solid #ffffff70;border-radius:24px;
+  padding:7px 12px 7px 9px;background:var(--brand);color:white;box-shadow:0 3px 14px #102a2333;
+  font-size:12px;font-weight:750;letter-spacing:.04em;cursor:help}
+#vpn-badge:not([hidden]){display:flex;align-items:center;gap:6px}
+#vpn-badge svg{color:#b4f6c7}
+#vpn-badge:focus-visible{outline:3px solid #bf8d22;outline-offset:3px}
+#vpn-country{display:none;position:absolute;right:0;bottom:calc(100% + 7px);width:max-content;max-width:75vw;
+  overflow-wrap:anywhere;padding:7px 12px;background:var(--dark);color:white;border-radius:9px;
+  font-size:14px;font-weight:550;letter-spacing:normal;box-shadow:0 3px 12px #102a2326}
+#vpn-badge:is(:hover,:focus) #vpn-country{display:block}
 </style>
 </head>
 <body>
+<div id="vpn-badge" hidden tabindex="0" role="status" aria-label="VPN включён" aria-describedby="vpn-country">
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 2 3.5 5.5V11c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V5.5Z"/><path d="m8 12 3 3 5-6"/>
+  </svg>
+  VPN<span id="vpn-country" role="tooltip"></span>
+</div>
 <header class="wrap top">
   <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 12c-7-2-7-8-3-8 2 0 3 2 3 5 0-3 1-5 3-5 4 0 4 6-3 8Zm0 0c-6-3-10 1-6 4 2 1 4-1 6-4 2 3 4 5 6 4 4-3 0-7-6-4Zm0 0v8"/></svg></span>Цветочный магазин</div>
   <span class="tag">Playwright</span>
@@ -87,7 +103,10 @@ function el(tag,css,content){const item=document.createElement(tag);if(css)item.
 function active(run){return run.status==="WAITING_CAPTCHA"||run.status==="RUNNING"||run.status==="QUEUED";}
 function changeSelection(id){selected=id;render();}
 function render(){
-  const busy=runs.some(active);
+  const current=runs.find(active), busy=!!current;
+  const country=connected && current?.useVpn ? current.vpnCountry : null;
+  $("vpn-badge").hidden=!country;
+  if($("vpn-country").textContent!==(country||""))$("vpn-country").textContent=country||"";
   $("captcha").hidden=!runs.some(run=>run.status==="WAITING_CAPTCHA");
   const chosen=scenarios.get(form.querySelector("input[name=scenario]:checked")?.value);
   start.disabled=!chosen||!connected||submitting||busy;
