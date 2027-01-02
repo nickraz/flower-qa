@@ -25,9 +25,9 @@ class ScenarioCatalogTest {
             title: Проверка корзины
             description: Тест
             order: 5
-            target: LOCAL
+            target: LIVE
             """;
-    private final List<StepModule> modules = List.of(new FixtureSteps(), new LiveSteps());
+    private final List<StepModule> modules = List.of(new LiveSteps());
 
     private ScenarioCatalog load(String... files) throws IOException {
         return new ScenarioCatalog(resources(files), modules);
@@ -46,10 +46,7 @@ class ScenarioCatalogTest {
     @Test
     void discoversBundledScenarios() throws IOException {
         var catalog = new ScenarioCatalog(new PathMatchingResourcePatternResolver(), modules);
-        for (String id : List.of("checkout", "cart", "consent")) {
-            assertEquals(Scenario.Target.LOCAL, catalog.find(id).info().target());
-            assertFalse(catalog.find(id).info().sendsOrder());
-        }
+        assertTrue(catalog.list().stream().allMatch(info -> info.target() == Scenario.Target.LIVE));
         for (String id : List.of("live-roses", "live-card", "live-quantity", "live-filter",
                 "live-gift", "live-region")) {
             var scenario = catalog.find(id);
@@ -79,26 +76,26 @@ class ScenarioCatalogTest {
         "{action: selectNamed, name: Букет}", "{action: changeVariant, from: 7 роз}",
         "{action: removeProduct, position: -1}", "{action: fillForm, city: Пятигорск, time: 12}"})
     void rejectsInvalidLiveSteps(String step) {
-        String live = HEADER.replace("LOCAL", "LIVE");
-        assertThrows(IllegalArgumentException.class, () -> load(live + "steps: [" + step + "]"));
+        assertThrows(IllegalArgumentException.class, () -> load(HEADER + "steps: [" + step + "]"));
     }
 
     @Test
     void acceptsNewIdsAndPreservesOrder() throws IOException {
-        var extra = HEADER + "steps: [openShop, openProduct, addAndOpenCart, {action: quantity, count: 4}]";
-        var preview = HEADER.replace("extra", "preview").replace("LOCAL", "LIVE").replace("5", "1")
+        var extra = HEADER
+                + "steps: [{action: navigate, path: /roses}, selectFirst, openCart, {action: quantity, count: 4}]";
+        var preview = HEADER.replace("extra", "preview").replace("5", "1")
                 + "steps: [{action: navigate, path: /roses}]";
         var catalog = load(extra, preview);
         assertEquals(List.of("preview", "extra"), catalog.list().stream().map(Scenario.Info::id).toList());
         assertFalse(catalog.find("preview").info().sendsOrder());
-        assertEquals(List.of("openShop", "openProduct", "addAndOpenCart", "quantity"),
+        assertEquals(List.of("navigate", "selectFirst", "openCart", "quantity"),
                 catalog.find("extra").steps().stream().map(Scenario.Step::name).toList());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"steps: []", "steps: [typo]", "steps: [openCart]", "steps: [quantity]",
-        "steps: [{action: quantity, count: -1}]", "steps: [{action: openShop, typo: x}]",
-        "steps: [openShop]\nid: again", "steps: [openShop]\nunknown: true", "steps: [openShop]\n---\nx: 1"})
+    @ValueSource(strings = {"steps: []", "steps: [typo]", "steps: [openShop]", "steps: [quantity]",
+        "steps: [{action: quantity, count: -1}]", "steps: [{action: openCart, typo: x}]",
+        "steps: [openCart]\nid: again", "steps: [openCart]\nunknown: true", "steps: [openCart]\n---\nx: 1"})
     void rejectsMalformedDefinitions(String yaml) {
         assertThrows(IllegalArgumentException.class, () -> load(HEADER + yaml));
     }
@@ -106,7 +103,7 @@ class ScenarioCatalogTest {
     @Test
     void newModuleRunsInYamlOrderAndStopsOnFailure() throws IOException {
         var seen = new ArrayList<String>();
-        StepModule extra = registry -> registry.add(Scenario.Target.LOCAL, "record", args -> {
+        StepModule extra = registry -> registry.add("record", args -> {
             String value = args.text("value");
             return session -> {
                 if (value.equals("fail")) {
@@ -124,22 +121,28 @@ class ScenarioCatalogTest {
                 """;
         var catalog = new ScenarioCatalog(resources(yaml), List.of(extra));
         var scenario = catalog.find("extra");
-        assertThrows(IllegalStateException.class, () -> scenario.execute(null, "", new Random(0), false, seen::add,
+        assertThrows(IllegalStateException.class, () -> scenario.execute(null, new Random(0), false, seen::add,
                 new CheckoutConfirmation(false, waiting -> { })));
         assertEquals(List.of("Шаг 1 / 4 · record", "first", "Шаг 2 / 4 · record", "second",
                 "Шаг 3 / 4 · record"), seen);
     }
 
     @Test
+    void rejectsLocalTarget() {
+        var local = HEADER.replace("LIVE", "LOCAL") + "steps: [openCart]";
+        assertThrows(IllegalArgumentException.class, () -> load(local));
+    }
+
+    @Test
     void rejectsDuplicateIds() {
-        var file = HEADER + "steps: [openShop]";
+        var file = HEADER + "steps: [openCart]";
         assertThrows(IllegalArgumentException.class, () -> load(file, file));
     }
 
     @Test
     void rejectsRepeatedSubmissionAndExternalUrls() {
-        String live = HEADER.replace("LOCAL", "LIVE");
-        assertThrows(IllegalArgumentException.class, () -> load(live + "steps: [submitOrder, submitOrder]"));
-        assertThrows(IllegalArgumentException.class, () -> load(live + "steps: [{action: navigate, path: https://x}]"));
+        assertThrows(IllegalArgumentException.class, () -> load(HEADER + "steps: [submitOrder, submitOrder]"));
+        assertThrows(IllegalArgumentException.class, () ->
+                load(HEADER + "steps: [{action: navigate, path: https://x}]"));
     }
 }
