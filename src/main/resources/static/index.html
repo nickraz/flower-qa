@@ -86,7 +86,7 @@ function render(){
   $("captcha").hidden=!runs.some(run=>run.status==="WAITING_CAPTCHA");
   const chosen=scenarios.get(form.querySelector("input[name=scenario]:checked")?.value);
   start.disabled=!chosen||!connected||submitting||busy;
-  start.textContent=submitting?"Запускаю…":busy?"Тест выполняется…":chosen?.sendsOrder?"Отправить реальный заказ":"Запустить сценарий";
+  start.textContent=submitting?"Запускаю…":busy?"Тест выполняется…":"Запустить сценарий";
   $("error").textContent=actionError||pollError;
   $("count").textContent=runs.length?String(runs.length):"";
   if(!runs.some(run=>run.id===selected))selected=runs[0]?.id??null;
