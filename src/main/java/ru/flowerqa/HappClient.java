@@ -20,11 +20,13 @@ import java.util.regex.Pattern;
 final class HappClient implements AutoCloseable {
     private static final Pattern ROW = Pattern.compile("^\\s*(\\d+)\\s+\\S+\\s+\\S+:\\d+\\s+(.*)$");
     private final Process process;
+    private final Server server;
     private final Consumer<String> log;
     private final int port;
     private final Thread shutdown;
 
-    private HappClient(Process process, int port, Consumer<String> log) {
+    private HappClient(Process process, int port, Server server, Consumer<String> log) {
+        this.server = server;
         this.process = process;
         this.log = log;
         this.port = port;
@@ -32,18 +34,26 @@ final class HappClient implements AutoCloseable {
         Runtime.getRuntime().addShutdownHook(shutdown);
     }
 
-    static List<String> candidates(String table) {
-        var ids = new ArrayList<String>();
+    record Server(String id, String country) {
+    }
+
+    String activeCountry() {
+        return process.isAlive() ? server.country() : null;
+    }
+
+    static List<Server> candidates(String table) {
+        var servers = new ArrayList<Server>();
         for (String line : table.lines().toList()) {
             var match = ROW.matcher(line);
             if (match.matches()) {
                 String tag = match.group(2).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
                 if (!tag.contains("автовыбор") && !tag.contains("белые списки")) {
-                    ids.add(match.group(1));
+                    String country = match.group(2).strip().replaceFirst("(?i)\\s+\\d+(?:\\s+TLS)?$", "");
+                    servers.add(new Server(match.group(1), country.isBlank() ? "Страна неизвестна" : country));
                 }
             }
         }
-        return ids;
+        return servers;
     }
 
     static String executable(String configured, String path, String localAppData) {
@@ -119,12 +129,13 @@ final class HappClient implements AutoCloseable {
             String path = System.getenv("PATH");
             String exe = executable(System.getenv("HAPP_EXE"), path, System.getenv("LOCALAPPDATA"));
             exe = resolveShim(exe, path, Path.of(System.getProperty("user.home")), log);
-            var ids = candidates(list(new ProcessBuilder(exe, "list")));
-            Collections.shuffle(ids);
-            log.accept("Подходящих серверов: " + ids.size());
-            for (String id : ids) {
+            var servers = candidates(list(new ProcessBuilder(exe, "list")));
+            Collections.shuffle(servers);
+            log.accept("Подходящих серверов: " + servers.size());
+            for (Server server : servers) {
+                String id = server.id();
                 log.accept("Подключаемся к серверу №" + id);
-                HappClient client = launch(exe, id, log);
+                HappClient client = launch(exe, server, log);
                 boolean ready = false;
                 try {
                     ready = client.awaitReady();
@@ -191,18 +202,18 @@ final class HappClient implements AutoCloseable {
         }
     }
 
-    private static HappClient launch(String exe, String id, Consumer<String> log) throws IOException {
+    private static HappClient launch(String exe, Server server, Consumer<String> log) throws IOException {
         int socks;
         int http;
         try (var first = new ServerSocket(0); var second = new ServerSocket(0)) {
             socks = first.getLocalPort();
             http = second.getLocalPort();
         }
-        Process process = new ProcessBuilder(exe, "connect", id, "--mode", "proxy",
+        Process process = new ProcessBuilder(exe, "connect", server.id(), "--mode", "proxy",
                 "--system-proxy=false", "--auto-update=false", "--health-check",
                 "--socks", String.valueOf(socks), "--http", String.valueOf(http))
                 .redirectErrorStream(true).start();
-        return new HappClient(process, socks, log);
+        return new HappClient(process, socks, server, log);
     }
 
     private static CompletableFuture<Void> read(Process process, Consumer<String> sink) {

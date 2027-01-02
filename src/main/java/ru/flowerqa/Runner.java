@@ -138,7 +138,7 @@ public class Runner {
 
     public record Result(UUID id, String scenario, int seed, String status, List<Event> events,
                          Instant startedAt, Instant finishedAt, boolean screenshot,
-                         boolean useVpn, List<Event> happEvents) {
+                         boolean useVpn, List<Event> happEvents, String vpnCountry) {
     }
 
     private static final class Run {
@@ -153,6 +153,7 @@ public class Runner {
         Instant finishedAt;
         volatile byte[] png;
         Path chromium;
+        private volatile HappClient activeVpn;
 
         Run(UUID id, String scenario, int seed, boolean useVpn) {
             this.useVpn = useVpn;
@@ -184,7 +185,8 @@ public class Runner {
                 return null;
             }
             log("Подключаем VPN. Ход проверки серверов виден в журнале HAPP.");
-            return HappClient.connect(this::happLog);
+            activeVpn = HappClient.connect(this::happLog);
+            return activeVpn;
         }
 
         Playwright createPlaywright() {
@@ -211,13 +213,14 @@ public class Runner {
 
         synchronized void finish(String state, String message) {
             log(message);
+            activeVpn = null;
             finishedAt = Instant.now();
             status = state;
         }
 
         synchronized Result snapshot() {
             return new Result(id, scenario, seed, status, List.copyOf(events), startedAt, finishedAt, png != null,
-                    useVpn, List.copyOf(happEvents));
+                    useVpn, List.copyOf(happEvents), activeVpn == null ? null : activeVpn.activeCountry());
         }
     }
 }
