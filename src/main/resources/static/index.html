@@ -36,6 +36,7 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
       <div class="controls">
         <label class="option" title="Включает паузы на страницах сайта"><input type="checkbox" name="realisticDelays"> Паузы 10–30 с на каждой странице</label>
         <label class="option"><input type="checkbox" name="showBrowser"> Показывать браузер Playwright</label>
+        <label class="option"><input type="checkbox" name="useVpn" id="use-vpn" aria-controls="happ-panel"> Использовать VPN</label>
         <button class="primary" type="submit" id="start" disabled>Запустить сценарий</button>
       </div>
       <p class="error" id="error" role="alert"></p>
@@ -46,6 +47,10 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
     <div class="panel"><div class="panel-head"><h2 id="run-title">Журнал шагов</h2><span class="state" id="status" role="status" hidden></span></div>
       <div class="console" id="console" aria-label="Журнал шагов" tabindex="0"><p>Здесь появятся шаги теста.</p></div>
       <div class="run-meta"><span id="finished-at"></span><a class="shot" id="screenshot" target="_blank" rel="noopener" hidden>Открыть скриншот сбоя ↗</a></div>
+    </div>
+    <div class="panel" id="happ-panel" style="grid-column:1/-1" hidden>
+      <div class="panel-head"><h2 id="happ-title">Журнал HAPP</h2><small>VPN для Playwright</small></div>
+      <div class="console" id="happ-console" aria-labelledby="happ-title" tabindex="0"></div>
     </div>
   </section>
   <footer class="foot">Сценарии выполняются по одному. Дата доставки пересчитывается при каждом запуске.</footer>
@@ -106,21 +111,32 @@ function render(){
     historyBox.scrollTop=scroll;
   }
   const run=runs.find(item=>item.id===selected), key=JSON.stringify(run||null);
+  const showVpn=$("use-vpn").checked;
+  $("happ-panel").hidden=!showVpn;
+  if(showVpn)renderLog($("happ-console"),run?.id,run?.happEvents,
+    !run?"Здесь появятся сообщения HAPP.":run.useVpn?"Ожидание подключения…":"Этот запуск выполнен без VPN.");
   if(key===renderedRun)return;
-  const changed=logBox.dataset.id!==String(run?.id), [label,state]=statuses[run?.status]||[run?.status??"",""];
+  const [label,state]=statuses[run?.status]||[run?.status??"",""];
   renderedRun=key;
-  logBox.dataset.id=String(run?.id);
-  const oldScroll=logBox.scrollTop, atBottom=logBox.scrollHeight-oldScroll-logBox.clientHeight<24;
   $("run-title").textContent=run?scenarios.get(run.scenario)?.title||run.scenario:"Журнал шагов";
   const badge=$("status");badge.hidden=!run;badge.textContent=label;badge.className="state "+state;
   $("finished-at").textContent=run?.finishedAt?"Завершён в "+fmt(run.finishedAt,timeFormat):"";
   const shot=$("screenshot");shot.hidden=!run?.screenshot;
   if(run?.screenshot)shot.href="/api/runs/"+encodeURIComponent(run.id)+"/screenshot";else shot.removeAttribute("href");
-  if(run?.events?.length){
+  renderLog(logBox,run?.id,run?.events,run?"Ожидание первого шага…":"Здесь появятся шаги теста.");
+}
+function renderLog(logBox,id,events,empty){
+  const key=JSON.stringify([id,events,empty]);
+  if(logBox.dataset.key===key)return;
+  logBox.dataset.key=key;
+  const changed=logBox.dataset.id!==String(id);
+  logBox.dataset.id=String(id);
+  const oldScroll=logBox.scrollTop, atBottom=logBox.scrollHeight-oldScroll-logBox.clientHeight<24;
+  if(events?.length){
     const list=el("ol");
-    for(const entry of run.events){const line=el("li");line.append(el("time","",fmt(entry.time,timeFormat)),el("span","",entry.message));list.append(line);}
+    for(const entry of events){const line=el("li");line.append(el("time","",fmt(entry.time,timeFormat)),el("span","",entry.message));list.append(line);}
     logBox.replaceChildren(list);
-  }else logBox.replaceChildren(el("p","",run?"Ожидание первого шага…":"Здесь появятся шаги теста."));
+  }else logBox.replaceChildren(el("p","",empty));
   logBox.scrollTop=changed||atBottom?logBox.scrollHeight:oldScroll;
 }
 async function loadRuns(){
@@ -142,7 +158,7 @@ form.addEventListener("submit",async event=>{
   if(start.disabled)return;
   submitting=true;actionError="";revision++;render();
   try{
-    const fields=new FormData(form), payload={scenario:fields.get("scenario"),realisticDelays:fields.has("realisticDelays"),showBrowser:fields.has("showBrowser")};
+    const fields=new FormData(form), payload={scenario:fields.get("scenario"),realisticDelays:fields.has("realisticDelays"),showBrowser:fields.has("showBrowser"),useVpn:fields.has("useVpn")};
     const reply=await fetch("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)});
     if(reply.status===409)throw Error("Уже есть активный запуск. Дождитесь его завершения.");
     if(!reply.ok)throw Error("Не удалось запустить сценарий. Проверьте параметры и повторите.");

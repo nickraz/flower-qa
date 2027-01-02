@@ -61,7 +61,7 @@ public class Runner {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Дождитесь окончания текущего прогона");
         }
         int seed = ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE);
-        var run = new Run(UUID.randomUUID(), input.scenario(), seed);
+        var run = new Run(UUID.randomUUID(), input.scenario(), seed, input.useVpn());
         if (runs.size() >= 25) {
             runs.remove(runs.keySet().iterator().next());
         }
@@ -81,12 +81,12 @@ public class Runner {
     }
 
     private void execute(Run run, Start input) {
-        run.start(input.showBrowser());
+        run.start();
         String status = "PASSED";
         String outcome = "Все проверки пройдены.";
-        try (Playwright playwright = Playwright.create();
-             Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
-                     .setChannel("chromium").setHeadless(!input.showBrowser()));
+        try (HappClient vpn = input.useVpn() ? HappClient.connect(run::happLog) : null;
+             Playwright playwright = Playwright.create();
+             Browser browser = playwright.chromium().launch(run.options(input.showBrowser(), vpn));
              BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK).setLocale("ru-RU").setTimezoneId("Europe/Moscow")
                      .setViewportSize(1280, 900))) {
@@ -125,14 +125,15 @@ public class Runner {
         worker.shutdownNow();
     }
 
-    public record Start(String scenario, boolean realisticDelays, boolean showBrowser) {
+    public record Start(String scenario, boolean realisticDelays, boolean showBrowser, boolean useVpn) {
     }
 
     public record Event(Instant time, String message) {
     }
 
     public record Result(UUID id, String scenario, int seed, String status, List<Event> events,
-                         Instant startedAt, Instant finishedAt, boolean screenshot) {
+                         Instant startedAt, Instant finishedAt, boolean screenshot,
+                         boolean useVpn, List<Event> happEvents) {
     }
 
     private static final class Run {
@@ -140,12 +141,15 @@ public class Runner {
         final String scenario;
         final int seed;
         final List<Event> events = new ArrayList<>();
+        final boolean useVpn;
+        final List<Event> happEvents = new ArrayList<>();
         String status = "QUEUED";
         Instant startedAt;
         Instant finishedAt;
         volatile byte[] png;
 
-        Run(UUID id, String scenario, int seed) {
+        Run(UUID id, String scenario, int seed, boolean useVpn) {
+            this.useVpn = useVpn;
             this.id = id;
             this.scenario = scenario;
             this.seed = seed;
@@ -156,10 +160,25 @@ public class Runner {
             events.add(new Event(Instant.now(), message));
         }
 
-        synchronized void start(boolean showBrowser) {
+        synchronized void happLog(String message) {
+            if (happEvents.size() >= 200) {
+                happEvents.remove(0);
+            }
+            happEvents.add(new Event(Instant.now(), message));
+        }
+
+        synchronized void start() {
             status = "RUNNING";
             startedAt = Instant.now();
+        }
+
+        BrowserType.LaunchOptions options(boolean showBrowser, HappClient vpn) {
+            var options = new BrowserType.LaunchOptions().setChannel("chromium").setHeadless(!showBrowser);
+            if (vpn != null) {
+                options.setProxy(vpn.proxy());
+            }
             log(showBrowser ? "Запускаем Chromium с окном" : "Запускаем Chromium без окна");
+            return options;
         }
 
         synchronized void captcha(boolean waiting) {
@@ -175,7 +194,8 @@ public class Runner {
         }
 
         synchronized Result snapshot() {
-            return new Result(id, scenario, seed, status, List.copyOf(events), startedAt, finishedAt, png != null);
+            return new Result(id, scenario, seed, status, List.copyOf(events), startedAt, finishedAt, png != null,
+                    useVpn, List.copyOf(happEvents));
         }
     }
 }
