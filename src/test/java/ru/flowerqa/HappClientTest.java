@@ -47,6 +47,16 @@ class HappClientTest {
     }
 
     @Test
+    void bypassesShimWhenMiseIsMissingFromIde(@TempDir Path home) throws Exception {
+        Path root = home.resolve("App Data/mise");
+        Path shim = Files.createFile(Files.createDirectories(root.resolve("shims")).resolve("happ.exe"));
+        Path latest = Files.createDirectories(root.resolve("installs/github-genka-ok-happ-cli/latest"));
+        Path client = Files.createFile(latest.resolve("happ.exe"));
+        assertEquals(client.toString(), HappClient.resolveShim(shim.toString(), "", home, ignored -> { }));
+        assertEquals("custom.exe", HappClient.resolveShim("custom.exe", "", home, ignored -> { }));
+    }
+
+    @Test
     void reportsMissingExecutable() {
         var error = assertThrows(IOException.class,
                 () -> HappClient.list(new ProcessBuilder("missing-happ-test-executable", "list")));

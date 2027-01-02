@@ -51,16 +51,9 @@ final class HappClient implements AutoCloseable {
             return configured;
         }
         if (localAppData != null && !localAppData.isBlank()) {
-            // An IDE may inherit a PATH without the shims added by the PowerShell profile.
-            for (String entry : path == null ? new String[0] : path.split(";")) {
-                try {
-                    Path candidate = Path.of(entry.replace("\"", ""), "happ.exe");
-                    if (candidate.isAbsolute() && Files.isRegularFile(candidate)) {
-                        return candidate.toString();
-                    }
-                } catch (InvalidPathException ignored) {
-                    // Ignore malformed entries in the inherited PATH.
-                }
+            Path installed = onPath(path, "happ.exe");
+            if (installed != null) {
+                return installed.toString();
             }
             Path shim = Path.of(localAppData, "mise", "shims", "happ.exe");
             if (shim.isAbsolute() && Files.isRegularFile(shim)) {
@@ -70,10 +63,62 @@ final class HappClient implements AutoCloseable {
         return "happ";
     }
 
+    private static Path onPath(String path, String file) {
+        for (String entry : path == null ? new String[0] : path.split(";")) {
+            try {
+                Path candidate = Path.of(entry.replace("\"", ""), file);
+                if (candidate.isAbsolute() && Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+            } catch (InvalidPathException ignored) {
+                // Ignore malformed entries in the inherited PATH.
+            }
+        }
+        return null;
+    }
+
+    static String resolveShim(String exe, String path, Path home, Consumer<String> log)
+            throws IOException, InterruptedException, ExecutionException {
+        Path shim = Path.of(exe);
+        if (!shim.endsWith(Path.of("mise", "shims", "happ.exe"))) {
+            return exe;
+        }
+        Path mise = onPath(path, "mise.exe");
+        if (mise == null) {
+            mise = home.resolve(".local/bin/mise.exe");
+        }
+        if (Files.isRegularFile(mise)) {
+            var command = new ProcessBuilder(mise.toString(), "which", "happ");
+            String output = capture(command, "mise which happ");
+            for (String line : output.lines().toList()) {
+                try {
+                    Path client = Path.of(line.strip());
+                    if (client.isAbsolute() && client.getFileName() != null
+                            && client.getFileName().toString().equalsIgnoreCase("happ.exe")
+                            && Files.isRegularFile(client) && !Files.isSameFile(client, shim)) {
+                        log.accept("Клиент найден через mise which happ. Запускаем happ.exe напрямую.");
+                        return client.toString();
+                    }
+                } catch (InvalidPathException ignored) {
+                    // mise can also print warnings to stderr.
+                }
+            }
+            throw new IOException("mise which happ не вернул путь к клиенту. Задайте HAPP_EXE.");
+        }
+        Path latest = shim.getParent().getParent().resolve("installs/github-genka-ok-happ-cli/latest/happ.exe");
+        if (Files.isRegularFile(latest)) {
+            log.accept("Запускаем happ.exe из установки mise напрямую.");
+            return latest.toString();
+        }
+        return exe;
+    }
+
     static HappClient connect(Consumer<String> log) {
         try {
             log.accept("Получаем серверы активной подписки.");
-            String exe = executable(System.getenv("HAPP_EXE"), System.getenv("PATH"), System.getenv("LOCALAPPDATA"));
+            String path = System.getenv("PATH");
+            String exe = executable(System.getenv("HAPP_EXE"), path, System.getenv("LOCALAPPDATA"));
+            exe = resolveShim(exe, path, Path.of(System.getProperty("user.home")), log);
             var ids = candidates(list(new ProcessBuilder(exe, "list")));
             Collections.shuffle(ids);
             log.accept("Подходящих серверов: " + ids.size());
@@ -112,32 +157,37 @@ final class HappClient implements AutoCloseable {
     }
 
     static String list(ProcessBuilder command) throws IOException, InterruptedException, ExecutionException {
-        Process list;
+        return capture(command, "happ list");
+    }
+
+    private static String capture(ProcessBuilder command, String name)
+            throws IOException, InterruptedException, ExecutionException {
+        Process process;
         try {
-            list = command.redirectErrorStream(true).start();
+            process = command.redirectErrorStream(true).start();
         } catch (IOException e) {
-            throw new IOException("Не удалось запустить happ list. Проверьте PATH или задайте HAPP_EXE. "
+            throw new IOException("Не удалось запустить " + name + ". Проверьте PATH или задайте HAPP_EXE. "
                     + e.getMessage(), e);
         }
         var output = new StringBuilder();
-        var done = read(list, line -> output.append(line).append('\n'));
+        var done = read(process, line -> output.append(line).append('\n'));
         try {
-            if (!list.waitFor(10, TimeUnit.SECONDS)) {
-                throw new IOException("happ list не завершился за 10 секунд.");
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                throw new IOException(name + " не завершился за 10 секунд.");
             }
             done.get(2, TimeUnit.SECONDS);
-            if (list.exitValue() != 0) {
+            if (process.exitValue() != 0) {
                 String reason = diagnostic(output.toString());
                 if (reason.contains("no subscription specified and none is active")) {
                     reason = "Нет активной подписки. Проверьте happ sub list под пользователем сервиса.";
                 }
-                throw new IOException("happ list завершился с кодом " + list.exitValue() + ". " + reason);
+                throw new IOException(name + " завершился с кодом " + process.exitValue() + ". " + reason);
             }
             return output.toString();
         } catch (TimeoutException e) {
-            throw new IOException("Истекло время чтения вывода happ list.", e);
+            throw new IOException("Истекло время чтения вывода " + name + ".", e);
         } finally {
-            list.destroyForcibly();
+            process.destroyForcibly();
         }
     }
 

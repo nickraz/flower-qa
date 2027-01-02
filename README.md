@@ -195,3 +195,10 @@ $env:HAPP_EXE = (Get-Command happ.exe -CommandType Application -ErrorAction Stop
 Переменная `HAPP_EXE` задаёт путь к исполняемому файлу для обеих команд
 `list` и `connect`. В Windows без этой переменной приложение ищет `happ.exe`
 в PATH, затем в `%LOCALAPPDATA%\mise\shims`. Поиск работает и при запуске из IDE.
+
+Если найденная команда — обёртка mise, сервис ищет `mise.exe` в PATH и
+`%USERPROFILE%\.local\bin`. Команда `mise which happ` определяет исполняемый файл
+для прямого запуска. Если mise.exe не найден, сервис проверяет
+`%LOCALAPPDATA%\mise\installs\github-genka-ok-happ-cli\latest\happ.exe`.
+В IDE можно явно указать путь из вывода `mise which happ` в переменной
+`HAPP_EXE` конфигурации запуска.
