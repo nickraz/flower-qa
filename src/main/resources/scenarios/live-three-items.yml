@@ -1,0 +1,17 @@
+id: live-three-items
+title: Три подарка
+description: Сумочка с цветами, игрушка и Ferrero Rocher в одной корзине.
+order: 180
+target: LIVE
+steps:
+  - {action: navigate, path: /paketi-i-sumochki}
+  - {action: selectProduct, position: 1, buy: true}
+  - {action: visit, menu: Подарки, section: Игрушки}
+  - {action: selectNamed, name: Зайка, buy: true}
+  - {action: visit, menu: Подарки, section: Конфеты}
+  - {action: selectNamed, name: Конфеты Ferrero Rocher (200 гр.), buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

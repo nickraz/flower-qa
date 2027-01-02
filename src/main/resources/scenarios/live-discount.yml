@@ -1,0 +1,14 @@
+id: live-discount
+title: Товар со скидкой
+description: Сверка сниженной цены на главной, в карточке и корзине.
+order: 140
+target: LIVE
+steps:
+  - {action: navigate, path: /}
+  - {action: scrollTo, text: Популярные товары}
+  - buyDiscounted
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

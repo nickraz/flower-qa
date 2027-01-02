@@ -13,6 +13,7 @@ final class Session {
     private final Random random;
     private final Supplier<Fixture> fixture;
     private final Supplier<Shopping> shop;
+    private final Supplier<CatalogSelection> catalog;
     private final Supplier<LiveOrders> orders;
 
     Session(String id, Page page, String base, Random random, boolean delays, Consumer<String> log,
@@ -22,6 +23,7 @@ final class Session {
         var pause = new PagePause(delays, random, log, ms -> page.waitForTimeout(ms));
         fixture = SingletonSupplier.of(() -> new Fixture(page, base, random, pause, log));
         shop = SingletonSupplier.of(() -> new Shopping(page, log, pause));
+        catalog = SingletonSupplier.of(() -> new CatalogSelection(page, shop()));
         orders = SingletonSupplier.of(() -> new LiveOrders(id, page, log, shop(), pause, confirmation));
     }
 
@@ -39,6 +41,10 @@ final class Session {
 
     Fixture fixture() {
         return fixture.get();
+    }
+
+    CatalogSelection catalog() {
+        return catalog.get();
     }
 
     Shopping shop() {

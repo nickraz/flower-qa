@@ -18,7 +18,11 @@ final class Shopping {
     private final Page page;
     private final PagePause pause;
     private final Consumer<String> log;
-    private final List<String> names = new ArrayList<>();
+
+    private record Item(String name, int price, String variant) {
+    }
+
+    private final List<Item> items = new ArrayList<>();
     private int subtotal;
 
     Shopping(Page page, Consumer<String> log, PagePause pause) {
@@ -31,15 +35,15 @@ final class Shopping {
         return page.getByText(value, new Page.GetByTextOptions().setExact(true)).first();
     }
 
-    private static int amount(String value) {
+    static int amount(String value) {
         return Integer.parseInt(value.replaceAll("[,.]00", "").replaceAll("\\D", ""));
     }
 
     private void add() {
         page.locator("a[href='#order']:visible:not(.t-store__prod-popup__btn_disabled)").first().click();
         page.locator(".t706__carticon-wrapper:visible").waitFor();
-        if (!names.isEmpty()) {
-            assertThat(page.locator(".js-carticon-counter").first()).hasText(Integer.toString(names.size()));
+        if (!items.isEmpty()) {
+            assertThat(page.locator(".js-carticon-counter").first()).hasText(Integer.toString(items.size()));
         }
     }
 
@@ -81,7 +85,7 @@ final class Shopping {
         }
     }
 
-    private void product(Locator card, boolean buy) {
+    void product(Locator card, boolean buy) {
         if (!tryProduct(card, buy)) {
             throw new IllegalStateException("Нет в наличии. Заказ не отправлен.");
         }
@@ -95,21 +99,29 @@ final class Shopping {
         page.locator("a[href='#order']:visible:not(.t-store__prod-popup__btn_disabled), "
                 + "a[href='#order']:visible:has-text('Нет в наличии')").first().waitFor();
         pause.after("Карточка товара");
-        if (action.innerText().contains("Нет в наличии")) {
-            log.accept(name + " — нет в наличии.");
-            return false;
-        }
         assertThat(page.locator(".t-store__prod-popup__name:visible").first()).hasText(name);
         if (amount(page.locator(".t-store__prod-popup__price-value:visible").first().innerText()) != price) {
             throw new IllegalStateException("Цена в карточке отличается от каталога: " + name);
         }
+        if (action.innerText().contains("Нет в наличии")) {
+            log.accept(name + " — нет в наличии.");
+            return !buy;
+        }
         log.accept(name + " — " + price + " руб.");
         if (buy) {
-            names.add(name);
+            items.add(new Item(name, price, null));
             subtotal += price;
             add();
         }
         return true;
+    }
+
+    void buyCurrent(String variant) {
+        String name = page.locator(".t-store__prod-popup__name:visible").first().innerText().strip();
+        int price = amount(page.locator(".t-store__prod-popup__price-value:visible").first().innerText());
+        items.add(new Item(name, price, variant));
+        subtotal += price;
+        add();
     }
 
     void filter(int count) {
@@ -166,20 +178,49 @@ final class Shopping {
         page.locator(".t706__carticon-wrapper:visible").click();
         page.locator(".t706__sidebar:visible").waitFor();
         pause.after("Корзина");
-        if (names.isEmpty()) {
+        if (items.isEmpty()) {
             return;
         }
+        checkCart();
+    }
+
+    private void checkCart() {
         var cart = page.locator(".t706__sidebar:visible");
-        assertThat(cart.locator(".t706__product")).hasCount(names.size());
-        for (String name : names) {
-            assertThat(cart.locator(".t706__product-title").filter(new Locator.FilterOptions()
-                    .setHasText(name))).hasCount(1);
+        assertThat(cart.locator(".t706__product")).hasCount(items.size());
+        for (Item item : items) {
+            var title = cart.locator(".t706__product-title").filter(new Locator.FilterOptions()
+                    .setHasText(item.name()));
+            assertThat(title).hasCount(1);
+            if (item.variant() != null) {
+                assertThat(title).containsText(item.variant());
+            }
         }
         checkAmount(cart.locator(".t706__cartwin-prodamount-price:visible").last(), subtotal);
     }
 
+    void remove(int position) {
+        if (items.size() < 2 || position > items.size()) {
+            throw new IllegalStateException("Нельзя удалить указанную позицию");
+        }
+        var item = items.get(position - 1);
+        var row = page.locator(".t706__sidebar:visible .t706__product")
+                .filter(new Locator.FilterOptions().setHasText(item.name()));
+        row.locator(".t706__product-del").click();
+        items.remove(position - 1);
+        subtotal -= item.price();
+        checkCart();
+    }
+
+    void checkQuantity(int count) {
+        if (items.size() == 1) {
+            subtotal = count * items.get(0).price();
+            checkCart();
+        }
+    }
+
     void checkDelivery(Locator radio, int fee) {
-        if (Integer.parseInt(radio.getAttribute("data-delivery-price").strip()) != fee) {
+        String price = radio.getAttribute("data-delivery-price").strip();
+        if ((price.isEmpty() ? 0 : Integer.parseInt(price)) != fee) {
             throw new IllegalStateException("Тариф в форме отличается от страницы доставки");
         }
         checkAmount(page.locator(".t706__cartwin-totalamount:visible"), subtotal + fee);

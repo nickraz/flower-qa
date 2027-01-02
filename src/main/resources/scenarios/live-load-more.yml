@@ -1,0 +1,19 @@
+id: live-load-more
+title: Ещё товары с главной
+description: Просмотр двух новых карточек и возврат к первой.
+order: 170
+target: LIVE
+steps:
+  - {action: navigate, path: /}
+  - {action: scrollTo, text: Популярные товары}
+  - loadMore
+  - {action: selectLoaded, position: 1, buy: false}
+  - back
+  - {action: selectLoaded, position: 2, buy: false}
+  - back
+  - {action: selectLoaded, position: 1, buy: true}
+  - openCart
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

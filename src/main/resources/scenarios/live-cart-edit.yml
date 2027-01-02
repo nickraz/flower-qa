@@ -1,0 +1,17 @@
+id: live-cart-edit
+title: Изменение корзины
+description: Два букета, удаление первого и удвоение второго с проверкой суммы.
+order: 160
+target: LIVE
+steps:
+  - {action: navigate, path: /bukety}
+  - {action: selectProduct, position: 1, buy: true}
+  - back
+  - {action: selectProduct, position: 2, buy: true}
+  - openCart
+  - {action: removeProduct, position: 1}
+  - {action: quantity, count: 2}
+  - openForm
+  - {action: fillForm, city: Пятигорск}
+  - consent
+  - submitOrder

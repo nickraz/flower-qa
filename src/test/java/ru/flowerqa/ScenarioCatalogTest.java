@@ -58,6 +58,31 @@ class ScenarioCatalogTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"strawberry", "premium", "rose-options", "hatbox", "discount",
+        "sweets", "cart-edit", "load-more", "three-items", "pickup"})
+    void newLiveRoutesUseSharedCheckoutExactlyOnce(String route) throws IOException {
+        var catalog = new ScenarioCatalog(new PathMatchingResourcePatternResolver(), modules);
+        var scenario = catalog.find("live-" + route);
+        assertEquals(Scenario.Target.LIVE, scenario.info().target());
+        assertTrue(scenario.info().sendsOrder());
+        var steps = scenario.steps();
+        var actions = steps.stream().map(Scenario.Step::name).toList();
+        assertEquals(1, steps.stream().filter(Scenario.Step::sendsOrder).count());
+        assertEquals(1, actions.stream().filter("openCart"::equals).count());
+        assertEquals(List.of("openForm", "fillForm", "consent", "submitOrder"),
+                actions.subList(actions.size() - 4, actions.size()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{action: selectLoaded, position: 0, buy: true}", "{action: filterBy, field: Цвет}",
+        "{action: selectNamed, name: Букет}", "{action: changeVariant, from: 7 роз}",
+        "{action: removeProduct, position: -1}", "{action: fillForm, city: Пятигорск, time: 12}"})
+    void rejectsInvalidLiveSteps(String step) {
+        String live = HEADER.replace("LOCAL", "LIVE");
+        assertThrows(IllegalArgumentException.class, () -> load(live + "steps: [" + step + "]"));
+    }
+
     @Test
     void acceptsNewIdsAndPreservesOrder() throws IOException {
         var extra = HEADER + "steps: [openShop, openProduct, addAndOpenCart, {action: quantity, count: 4}]";

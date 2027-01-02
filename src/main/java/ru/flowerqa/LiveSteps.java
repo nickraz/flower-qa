@@ -25,8 +25,36 @@ final class LiveSteps implements StepModule {
             return s -> s.shop().visit(section, menu);
         });
         registry.add(LIVE, "back", a -> s -> s.shop().back());
+        registerSelection(registry);
         registerProducts(registry);
         registerCheckout(registry);
+    }
+
+    private void registerSelection(StepRegistry registry) {
+        registry.add(LIVE, "filterBy", a -> {
+            String field = a.text("field");
+            String value = a.text("value");
+            return s -> s.catalog().filter(field, value);
+        });
+        registry.add(LIVE, "sortExpensiveFirst", a -> s -> s.catalog().sortExpensiveFirst());
+        registry.add(LIVE, "buyDiscounted", a -> s -> s.catalog().buyDiscounted());
+        registry.add(LIVE, "selectNamed", a -> {
+            String name = a.text("name");
+            boolean buy = a.flag("buy");
+            return s -> s.catalog().selectNamed(name, buy);
+        });
+        registry.add(LIVE, "loadMore", a -> s -> s.catalog().loadMore());
+        registry.add(LIVE, "selectLoaded", a -> {
+            int position = a.number("position", 1, 1000);
+            boolean buy = a.flag("buy");
+            return s -> s.catalog().selectLoaded(position, buy);
+        });
+        registry.add(LIVE, "changeVariant", a -> {
+            String from = a.text("from");
+            String to = a.text("to");
+            return s -> s.catalog().changeVariant(from, to);
+        });
+        registry.add(LIVE, "addVariant", a -> s -> s.catalog().addVariant());
     }
 
     private void registerProducts(StepRegistry registry) {
@@ -72,6 +100,10 @@ final class LiveSteps implements StepModule {
             return s -> s.orders().readTariff(city);
         });
         registry.add(LIVE, "openCart", a -> s -> s.shop().openCart());
+        registry.add(LIVE, "removeProduct", a -> {
+            int position = a.number("position", 1, 1000);
+            return s -> s.shop().remove(position);
+        });
         registry.add(LIVE, "quantity", a -> {
             int count = a.number("count", 2, 99);
             return s -> s.orders().quantity(count);
@@ -83,8 +115,10 @@ final class LiveSteps implements StepModule {
             if (address == null) {
                 DeliveryAddress.streets(city);
             }
+            String time = a.optional("time", null);
             var configured = OrderPhones.from(a);
-            return s -> s.orders().fillForm(city, address == null ? s.address(city) : address, s.contacts(configured));
+            return s -> s.orders().fillForm(city, address == null ? s.address(city) : address,
+                    s.contacts(configured), time);
         });
         registry.add(LIVE, "card", a -> {
             String text = a.text("text");
