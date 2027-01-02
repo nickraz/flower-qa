@@ -3,6 +3,9 @@ package ru.flowerqa;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -43,13 +46,34 @@ final class HappClient implements AutoCloseable {
         return ids;
     }
 
+    static String executable(String configured, String path, String localAppData) {
+        if (configured != null && !configured.isBlank()) {
+            return configured;
+        }
+        if (localAppData != null && !localAppData.isBlank()) {
+            // An IDE may inherit a PATH without the shims added by the PowerShell profile.
+            for (String entry : path == null ? new String[0] : path.split(";")) {
+                try {
+                    Path candidate = Path.of(entry.replace("\"", ""), "happ.exe");
+                    if (candidate.isAbsolute() && Files.isRegularFile(candidate)) {
+                        return candidate.toString();
+                    }
+                } catch (InvalidPathException ignored) {
+                    // Ignore malformed entries in the inherited PATH.
+                }
+            }
+            Path shim = Path.of(localAppData, "mise", "shims", "happ.exe");
+            if (shim.isAbsolute() && Files.isRegularFile(shim)) {
+                return shim.toString();
+            }
+        }
+        return "happ";
+    }
+
     static HappClient connect(Consumer<String> log) {
         try {
             log.accept("Получаем серверы активной подписки.");
-            String exe = System.getenv("HAPP_EXE");
-            if (exe == null || exe.isBlank()) {
-                exe = "happ";
-            }
+            String exe = executable(System.getenv("HAPP_EXE"), System.getenv("PATH"), System.getenv("LOCALAPPDATA"));
             var ids = candidates(list(new ProcessBuilder(exe, "list")));
             Collections.shuffle(ids);
             log.accept("Подходящих серверов: " + ids.size());

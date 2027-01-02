@@ -1,10 +1,12 @@
 package ru.flowerqa;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,6 +31,19 @@ class HappClientTest {
     void noFallbackForEmptyOrExcludedList() {
         assertTrue(HappClient.candidates("1 vless test:80 Автовыбор").isEmpty());
         assertTrue(HappClient.candidates("No servers.").isEmpty());
+    }
+
+    @Test
+    void findsMiseOutsideIdePathAndRespectsOverrides(@TempDir Path home) throws IOException {
+        Path local = home.resolve("App Data");
+        Path shims = Files.createDirectories(local.resolve("mise/shims"));
+        Path shim = Files.createFile(shims.resolve("happ.exe"));
+        assertEquals(shim.toString(), HappClient.executable(null, "", local.toString()));
+        Path bin = Files.createDirectories(home.resolve("bin"));
+        Path installed = Files.createFile(bin.resolve("happ.exe"));
+        assertEquals(installed.toString(), HappClient.executable(null, "missing;" + bin, local.toString()));
+        assertEquals("custom.exe", HappClient.executable("custom.exe", bin.toString(), local.toString()));
+        assertEquals("happ", HappClient.executable(null, null, null));
     }
 
     @Test

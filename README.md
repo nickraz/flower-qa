@@ -174,7 +174,7 @@ python packaging/windows/build.py target/flower-qa-1.0.0.jar
 отдельный журнал HAPP для выбранного прогона. Снятие флажка скрывает журнал.
 На уже запущенный сценарий изменение флажка не влияет. По умолчанию VPN выключен.
 
-Для запуска с VPN нужен [happ](https://github.com/GenkaOk/happ-cli) в PATH
+Для запуска с VPN нужен [happ](https://github.com/GenkaOk/happ-cli)
 с активной подпиской у пользователя сервиса. Сервис читает `happ list` и в случайном
 порядке пробует поддерживаемые серверы, кроме TAG с «Автовыбор» или «Белые списки».
 После успешной проверки HAPP Chromium использует локальный SOCKS5 до конца прогона.
@@ -193,4 +193,5 @@ $env:HAPP_EXE = (Get-Command happ.exe -CommandType Application -ErrorAction Stop
 ```
 
 Переменная `HAPP_EXE` задаёт путь к исполняемому файлу для обеих команд
-`list` и `connect`. Без неё Start.cmd ищет happ.exe в PATH.
+`list` и `connect`. В Windows без этой переменной приложение ищет `happ.exe`
+в PATH, затем в `%LOCALAPPDATA%\mise\shims`. Поиск работает и при запуске из IDE.
