@@ -97,7 +97,7 @@ public class Runner {
             page.setDefaultTimeout(30000);
             page.setDefaultNavigationTimeout(45000);
             try {
-                scenario.execute(page, new Random(run.seed), input.realisticDelays(), run::log,
+                scenario.execute(page, new Random(run.seed), run::log,
                         new CheckoutConfirmation(input.showBrowser(), run::captcha));
             } catch (RuntimeException | AssertionError problem) {
                 try {
@@ -130,7 +130,7 @@ public class Runner {
         worker.shutdownNow();
     }
 
-    public record Start(String scenario, boolean realisticDelays, boolean showBrowser, boolean useVpn) {
+    public record Start(String scenario, boolean showBrowser, boolean useVpn) {
     }
 
     public record Event(Instant time, String message) {

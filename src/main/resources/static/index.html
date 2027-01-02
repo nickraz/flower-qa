@@ -50,9 +50,8 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
         <legend class="sr-only">Сценарии тестирования</legend>
       </fieldset>
       <div class="controls">
-        <label class="option" title="Включает паузы на страницах сайта"><input type="checkbox" name="realisticDelays" checked> Паузы 10–30 с на каждой странице</label>
         <label class="option"><input type="checkbox" name="showBrowser"> Показывать браузер Playwright</label>
-        <label class="option"><input type="checkbox" name="useVpn" id="use-vpn" aria-controls="happ-panel"> Использовать VPN</label>
+        <label class="option"><input type="checkbox" name="useVpn" id="use-vpn" checked aria-controls="happ-panel"> Использовать VPN</label>
         <button class="primary" type="submit" id="start" disabled>Запустить сценарий</button>
       </div>
       <p class="error" id="error" role="alert"></p>
@@ -177,7 +176,7 @@ form.addEventListener("submit",async event=>{
   if(start.disabled)return;
   submitting=true;actionError="";revision++;render();
   try{
-    const fields=new FormData(form), payload={scenario:fields.get("scenario"),realisticDelays:fields.has("realisticDelays"),showBrowser:fields.has("showBrowser"),useVpn:fields.has("useVpn")};
+    const fields=new FormData(form), payload={scenario:fields.get("scenario"),showBrowser:fields.has("showBrowser"),useVpn:fields.has("useVpn")};
     const reply=await fetch("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)});
     if(reply.status===409)throw Error("Уже есть активный запуск. Дождитесь его завершения.");
     if(!reply.ok)throw Error("Не удалось запустить сценарий. Проверьте параметры и повторите.");

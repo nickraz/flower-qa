@@ -17,9 +17,9 @@ record Scenario(Info info, List<Step> steps) {
     record Step(String name, boolean sendsOrder, Consumer<Session> action) {
     }
 
-    void execute(Page page, Random random, boolean delays, Consumer<String> log,
+    void execute(Page page, Random random, Consumer<String> log,
                  CheckoutConfirmation confirmation) {
-        var session = new Session(info.id(), page, random, delays, log, confirmation);
+        var session = new Session(info.id(), page, random, true, log, confirmation);
         int index = 0;
         for (Step step : steps) {
             log.accept("Шаг " + (++index) + " / " + steps.size() + " · " + step.name());
