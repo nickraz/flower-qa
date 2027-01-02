@@ -35,7 +35,7 @@ main{padding-bottom:38px}.section-title{margin:0;font-size:1.36rem;letter-spacin
       </fieldset>
       <div class="controls">
         <div class="field"><label for="seed">Seed для повторного прогона</label><input id="seed" name="seed" type="number" min="0" max="2147483647" step="1" placeholder="Автоматически"></div>
-        <label class="option" title="Включает паузы на страницах сайта и локальной витрины"><input type="checkbox" name="realisticDelays"> Паузы 10–30 с на каждой странице</label>
+        <label class="option" title="Включает паузы на страницах сайта"><input type="checkbox" name="realisticDelays"> Паузы 10–30 с на каждой странице</label>
         <label class="option"><input type="checkbox" name="showBrowser"> Показывать браузер Playwright</label>
         <button class="primary" type="submit" id="start" disabled>Запустить сценарий</button>
       </div>
@@ -62,14 +62,12 @@ async function loadScenarios(){
   const items=await reply.json();
   if(!items.length)throw Error();
   const cards=document.createDocumentFragment();
-  const preferred=items.find(item=>item.target==="LOCAL");
   for(const item of items){
     const label=el("label","card"), input=document.createElement("input");
     input.type="radio";
     input.name="scenario";
     input.value=item.id;
-    input.checked=item===preferred;
-    const mode=item.sendsOrder?"Реальный заказ":item.target==="LOCAL"?"Локально":"Сайт без отправки";
+    const mode=item.sendsOrder?"Реальный заказ":"Сайт без отправки";
     label.append(input,el("span","index",mode),el("strong","",item.title),el("span","brief",item.description));
     cards.append(label);
   }

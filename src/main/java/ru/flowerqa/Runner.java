@@ -1,6 +1,5 @@
 package ru.flowerqa;
 
-import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -9,13 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Pattern;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -24,7 +21,6 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ServiceWorkerPolicy;
 import jakarta.annotation.PreDestroy;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -41,16 +37,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/runs")
 public class Runner {
     private final ScenarioCatalog catalog;
-
-    private static final Pattern ALL_REQUESTS = Pattern.compile(".*");
     private final Map<UUID, Run> runs = new LinkedHashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final ServletWebServerApplicationContext server;
 
-    public Runner(ServletWebServerApplicationContext server, ScenarioCatalog catalog) {
+    public Runner(ScenarioCatalog catalog) {
         this.catalog = catalog;
-        this.server = server;
     }
 
     @GetMapping
@@ -91,7 +83,6 @@ public class Runner {
     }
 
     private void execute(Run run, Start input) {
-        String base = "http://127.0.0.1:" + server.getWebServer().getPort();
         run.start(input.showBrowser());
         String status = "PASSED";
         String outcome = "Все проверки пройдены.";
@@ -102,21 +93,11 @@ public class Runner {
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK).setLocale("ru-RU").setTimezoneId("Europe/Moscow")
                      .setViewportSize(1280, 900))) {
             var scenario = catalog.find(run.scenario);
-            boolean live = scenario.info().target() == Scenario.Target.LIVE;
-            if (!live) {
-                context.route(ALL_REQUESTS, route -> {
-                    if (allowed(route.request().url(), route.request().method(), base)) {
-                        route.resume();
-                    } else {
-                        route.abort();
-                    }
-                });
-            }
             Page page = context.newPage();
-            page.setDefaultTimeout(live ? 30000 : 7000);
-            page.setDefaultNavigationTimeout(live ? 45000 : 12000);
+            page.setDefaultTimeout(30000);
+            page.setDefaultNavigationTimeout(45000);
             try {
-                scenario.execute(page, base, new Random(run.seed), input.realisticDelays(), run::log,
+                scenario.execute(page, new Random(run.seed), input.realisticDelays(), run::log,
                         new CheckoutConfirmation(input.showBrowser(), run::captcha));
             } catch (RuntimeException | AssertionError problem) {
                 try {
@@ -138,22 +119,6 @@ public class Runner {
                 run.finish(status, outcome);
                 busy.set(false);
             }
-        }
-    }
-
-    static boolean allowed(String url, String method, String base) {
-        try {
-            var uri = URI.create(url);
-            var expected = URI.create(base);
-            if (!"http".equals(uri.getScheme()) || !"127.0.0.1".equals(uri.getHost())
-                    || uri.getPort() != expected.getPort() || uri.getUserInfo() != null) {
-                return false;
-            }
-            return ("GET".equals(method)
-                    && Set.of("/fixture.html", "/fixture.css", "/fixture.js", "/favicon.ico").contains(uri.getPath()))
-                    || ("POST".equals(method) && "/fixture-api/orders".equals(uri.getPath()));
-        } catch (IllegalArgumentException ex) {
-            return false;
         }
     }
 

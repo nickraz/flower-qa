@@ -55,7 +55,7 @@ final class ScenarioCatalog {
                 throw new IllegalArgumentException("Отправка заказа должна быть последним шагом");
             }
             try {
-                var step = registry.compile(target, raw);
+                var step = registry.compile(raw);
                 steps.add(step);
                 sendsOrder = step.sendsOrder();
             } catch (IllegalArgumentException ex) {
