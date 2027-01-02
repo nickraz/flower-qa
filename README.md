@@ -132,8 +132,10 @@ steps:
 
 ## Проверка и расширение
 
-`mvn clean package` запускает Checkstyle и тесты каталога. При запуске из IDE сервис пропускает автоматическую загрузку браузеров. Перед первым прогоном установите
-Chromium командой `mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"`.
+`mvn clean package` запускает Checkstyle и тесты каталога. Перед подключением VPN сервис проверяет наличие нужной версии Chromium.
+В Windows он также проверяет `%LOCALAPPDATA%\ms-playwright`. Если браузер отсутствует,
+сервис запускает его установку с таймаутом 5 минут. Переносимая сборка использует
+комплектный браузер и отключает загрузку. Для ручной установки используйте команду `mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"`.
 Запустите `java -jar target/flower-qa-1.0.0.jar` и откройте http://127.0.0.1:8080/.
 Команда `python3 scripts/smoke.py` проверяет панель, каталог и историю без запуска сценариев.
 

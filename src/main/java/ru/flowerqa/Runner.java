@@ -1,5 +1,6 @@
 package ru.flowerqa;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -84,8 +85,8 @@ public class Runner {
         run.start();
         String status = "PASSED";
         String outcome = "Все проверки пройдены.";
-        try (HappClient vpn = input.useVpn() ? HappClient.connect(run::happLog) : null;
-             Playwright playwright = run.createPlaywright();
+        try (Playwright playwright = run.createPlaywright();
+             HappClient vpn = run.prepare(playwright);
              Browser browser = playwright.chromium().launch(run.options(input.showBrowser(), vpn));
              BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK).setLocale("ru-RU").setTimezoneId("Europe/Moscow")
@@ -151,6 +152,7 @@ public class Runner {
         Instant startedAt;
         Instant finishedAt;
         volatile byte[] png;
+        Path chromium;
 
         Run(UUID id, String scenario, int seed, boolean useVpn) {
             this.useVpn = useVpn;
@@ -173,25 +175,29 @@ public class Runner {
         synchronized void start() {
             status = "RUNNING";
             startedAt = Instant.now();
-            if (useVpn) {
-                log("Подключаем VPN. Ход проверки серверов виден в журнале HAPP.");
+            log("Инициализируем Playwright.");
+        }
+
+        HappClient prepare(Playwright playwright) {
+            chromium = ChromiumSetup.prepare(playwright.chromium(), this::log);
+            if (!useVpn) {
+                return null;
             }
+            log("Подключаем VPN. Ход проверки серверов виден в журнале HAPP.");
+            return HappClient.connect(this::happLog);
         }
 
         Playwright createPlaywright() {
-            if (useVpn) {
-                log("Проверка VPN пройдена.");
-            }
-            log("Инициализируем Playwright.");
-            // Browser installation belongs to setup, not the scenario startup.
             return Playwright.create(new Playwright.CreateOptions()
                     .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
         }
 
         BrowserType.LaunchOptions options(boolean showBrowser, HappClient vpn) {
-            var options = new BrowserType.LaunchOptions().setChannel("chromium").setHeadless(!showBrowser);
+            var options = new BrowserType.LaunchOptions().setChannel("chromium")
+                    .setExecutablePath(chromium).setHeadless(!showBrowser);
             if (vpn != null) {
                 options.setProxy(vpn.proxy());
+                log("Проверка VPN пройдена.");
             }
             log(showBrowser ? "Запускаем Chromium с окном" : "Запускаем Chromium без окна");
             return options;
